@@ -1,21 +1,45 @@
-import {z} from 'zod'
+export interface Env {
+	VITE_API_BASE_URL: string
+	VITE_LOGTO_ENDPOINT: string
+	VITE_LOGTO_APP_ID: string
+	VITE_LOGTO_API_RESOURCE: string
+}
 
-const envSchema = z.object({
-	VITE_API_BASE_URL: z.url(),
-	VITE_LOGTO_ENDPOINT: z.url(),
-	VITE_LOGTO_APP_ID: z.string().min(1),
-	VITE_LOGTO_API_RESOURCE: z.url(),
-})
+const URL_KEYS = ['VITE_API_BASE_URL', 'VITE_LOGTO_ENDPOINT', 'VITE_LOGTO_API_RESOURCE'] as const
 
-export type Env = z.infer<typeof envSchema>
+function isUrl(value: string): boolean {
+	try {
+		new URL(value)
+		return true
+	} catch {
+		return false
+	}
+}
 
 export function parseEnv(raw: Record<string, unknown>): Env {
-	const result = envSchema.safeParse(raw)
-	if (!result.success) {
-		const fields = result.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`)
-		throw new Error(`Invalid environment variables:\n${fields.join('\n')}`)
+	const errors: string[] = []
+	const read = (key: keyof Env): string => {
+		const value = raw[key]
+		if (typeof value !== 'string' || value.trim() === '') {
+			errors.push(`${key}: required`)
+			return ''
+		}
+		if ((URL_KEYS as readonly string[]).includes(key) && !isUrl(value)) {
+			errors.push(`${key}: must be a URL`)
+		}
+		return value
 	}
-	return result.data
+
+	const env: Env = {
+		VITE_API_BASE_URL: read('VITE_API_BASE_URL'),
+		VITE_LOGTO_ENDPOINT: read('VITE_LOGTO_ENDPOINT'),
+		VITE_LOGTO_APP_ID: read('VITE_LOGTO_APP_ID'),
+		VITE_LOGTO_API_RESOURCE: read('VITE_LOGTO_API_RESOURCE'),
+	}
+	if (errors.length > 0) {
+		throw new Error(`Invalid environment variables:\n${errors.join('\n')}`)
+	}
+	return env
 }
 
 export const env = parseEnv(import.meta.env)

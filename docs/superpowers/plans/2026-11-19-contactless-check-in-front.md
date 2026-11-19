@@ -6,7 +6,7 @@
 
 **Architecture:** SPA на Vite + React, собирается статикой и раздаётся nginx. Авторизация и токен к API через `@logto/react`, данные через TanStack Query поверх тонкого fetch-клиента с типами из OpenAPI. UI-кит свой: компоненты shadcn/ui, сгенерированные CLI, и собственная спокойная тема на Tailwind 4 (раздел «Визуальный стиль» в спеке).
 
-**Tech Stack:** Vite 7, Vitest 5, zod 4, React 19, TypeScript strict, React Router 7, TanStack Query 5, `@logto/react`, Tailwind 4 (`@tailwindcss/vite`), `radix-ui`, `class-variance-authority`, `@fontsource-variable/inter`, lucide-react, date-fns, zod, Vitest, Testing Library, MSW, openapi-typescript.
+**Tech Stack:** Vite 7, Vitest 5, React 19, TypeScript strict, React Router 7, TanStack Query 5, `@logto/react`, Tailwind 4 (`@tailwindcss/vite`), `radix-ui`, `class-variance-authority`, `@fontsource-variable/inter`, lucide-react, date-fns, Vitest, Testing Library, MSW, openapi-typescript.
 
 **Spec:** `docs/superpowers/specs/2026-11-19-contactless-check-in-front-design.md`
 
@@ -47,7 +47,7 @@
 - [ ] **Step 1: Установить зависимости**
 
 ```bash
-npm i react-router-dom@^7 @tanstack/react-query@^5 @logto/react@^4 radix-ui@^1 class-variance-authority clsx tailwind-merge@^3 lucide-react date-fns@^4 zod@^4 @fontsource-variable/inter@^5
+npm i react-router-dom@^7 @tanstack/react-query@^5 @logto/react@^4 radix-ui@^1 class-variance-authority clsx tailwind-merge@^3 lucide-react date-fns@^4 @fontsource-variable/inter@^5
 npm i -D tailwindcss@^4 @tailwindcss/vite@^4 vitest@^5 jsdom @testing-library/react @testing-library/dom @testing-library/user-event @testing-library/jest-dom msw@^2 openapi-typescript@^7 @types/node@^22
 ```
 
@@ -78,7 +78,7 @@ Expected: FAIL, модуль `./env` не найден.
 
 - [ ] **Step 5: Реализовать `src/config/env.ts`**
 
-`env.ts`: zod-схема с `z.url()` для трёх URL, `z.string().min(1)` для app id; `parseEnv` вызывает `safeParse` и бросает `Error` с перечислением полей из `issues`; `export const env = parseEnv(import.meta.env)`.
+`env.ts` без библиотек: каждая переменная непустая строка, три URL проверяются через `new URL`; `parseEnv` собирает все ошибки и бросает один `Error` с их списком; `export const env = parseEnv(import.meta.env)`.
 
 - [ ] **Step 6: `.env.example` и чистка шаблона**
 

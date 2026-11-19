@@ -46,7 +46,7 @@
 
 Vite 7, React 19, TypeScript, React Router 7, TanStack Query 5, `@logto/react`, Tailwind 4 через
 `@tailwindcss/vite`, shadcn/ui на `radix-ui` и `class-variance-authority`, `@fontsource-variable/inter`, lucide-react,
-date-fns, zod для env.
+date-fns.
 Тесты: Vitest, Testing Library, MSW. Сборка в Docker: node для build, nginx для раздачи.
 
 ## Структура проекта
@@ -64,7 +64,7 @@ contactless-check-in-front/
       providers.tsx     LogtoProvider, QueryClientProvider (401 -> повторный вход)
       router.tsx        маршруты
     config/
-      env.ts            import.meta.env через zod
+      env.ts            import.meta.env с проверкой обязательных полей
       logto.ts          LogtoConfig из env
     api/
       schema.d.ts       сгенерировано openapi-typescript, не править руками

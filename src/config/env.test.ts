@@ -14,3 +14,7 @@ test('parses valid env', () => {
 test('throws when VITE_LOGTO_APP_ID is missing', () => {
 	expect(() => parseEnv({...valid, VITE_LOGTO_APP_ID: undefined})).toThrow(/VITE_LOGTO_APP_ID/)
 })
+
+test('throws when a URL variable is not a URL', () => {
+	expect(() => parseEnv({...valid, VITE_API_BASE_URL: 'contactless'})).toThrow(/VITE_API_BASE_URL: must be a URL/)
+})
