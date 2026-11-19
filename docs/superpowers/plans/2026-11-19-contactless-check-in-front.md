@@ -6,7 +6,7 @@
 
 **Architecture:** SPA на Vite + React, собирается статикой и раздаётся nginx. Авторизация и токен к API через `@logto/react`, данные через TanStack Query поверх тонкого fetch-клиента с типами из OpenAPI. UI-кит свой: компоненты shadcn/ui, сгенерированные CLI, и собственная спокойная тема на Tailwind 4 (раздел «Визуальный стиль» в спеке).
 
-**Tech Stack:** Vite 7, React 19, TypeScript strict, React Router 7, TanStack Query 5, `@logto/react`, Tailwind 4 (`@tailwindcss/vite`), `radix-ui`, `class-variance-authority`, `@fontsource-variable/inter`, lucide-react, date-fns, zod, Vitest, Testing Library, MSW, openapi-typescript.
+**Tech Stack:** Vite 7, Vitest 5, zod 4, React 19, TypeScript strict, React Router 7, TanStack Query 5, `@logto/react`, Tailwind 4 (`@tailwindcss/vite`), `radix-ui`, `class-variance-authority`, `@fontsource-variable/inter`, lucide-react, date-fns, zod, Vitest, Testing Library, MSW, openapi-typescript.
 
 **Spec:** `docs/superpowers/specs/2026-11-19-contactless-check-in-front-design.md`
 
@@ -47,13 +47,13 @@
 - [ ] **Step 1: Установить зависимости**
 
 ```bash
-npm i react-router-dom@^7 @tanstack/react-query@^5 @logto/react@^4 radix-ui@^1 class-variance-authority clsx tailwind-merge@^3 lucide-react date-fns@^4 zod@^3 @fontsource-variable/inter@^5
-npm i -D tailwindcss@^4 @tailwindcss/vite@^4 vitest@^3.2 jsdom @testing-library/react @testing-library/user-event @testing-library/jest-dom msw@^2 openapi-typescript@^7 @types/node
+npm i react-router-dom@^7 @tanstack/react-query@^5 @logto/react@^4 radix-ui@^1 class-variance-authority clsx tailwind-merge@^3 lucide-react date-fns@^4 zod@^4 @fontsource-variable/inter@^5
+npm i -D tailwindcss@^4 @tailwindcss/vite@^4 vitest@^5 jsdom @testing-library/react @testing-library/dom @testing-library/user-event @testing-library/jest-dom msw@^2 openapi-typescript@^7 @types/node@^22
 ```
 
 - [ ] **Step 2: Настроить `vite.config.ts`, tsconfig и скрипты**
 
-`vite.config.ts`: плагины `react()`, `tailwindcss()`; `server: {port: 3001, strictPort: true}` (этот origin уже разрешён в CORS бэкенда); `resolve.alias['@'] = path.resolve(__dirname, 'src')`; блок `test: {environment: 'jsdom', globals: true, setupFiles: ['src/test/setup.ts']}` (импортировать `defineConfig` из `vitest/config`). В `tsconfig.app.json` добавить `"baseUrl": "."`, `"paths": {"@/*": ["src/*"]}`, `"types": ["vitest/globals", "@testing-library/jest-dom"]`. Скрипты: `"test": "vitest run"`, `"test:watch": "vitest"`, `"typecheck": "tsc -p tsconfig.app.json --noEmit"`, `"api:types": "openapi-typescript https://contactless.wf-hotels.ru/api/v1/openapi.json -o src/api/schema.d.ts"`.
+`vite.config.ts`: плагины `react()`, `tailwindcss()`; `server: {port: 3001, strictPort: true}` (этот origin уже разрешён в CORS бэкенда); `resolve.alias['@'] = path.resolve(__dirname, 'src')`; блок `test: {environment: 'jsdom', globals: true, setupFiles: ['src/test/setup.ts'], env: {VITE_API_BASE_URL: 'https://api.test', ...}}` (без `env` модуль `env.ts` падает при импорте в тестах) (импортировать `defineConfig` из `vitest/config`). В `tsconfig.app.json` добавить `"baseUrl": "."`, `"paths": {"@/*": ["src/*"]}`, `"types": ["vitest/globals", "@testing-library/jest-dom"]`. Скрипты: `"test": "vitest run"`, `"test:watch": "vitest"`, `"typecheck": "tsc -p tsconfig.app.json --noEmit"`, `"api:types": "openapi-typescript https://contactless.wf-hotels.ru/api/v1/openapi.json -o src/api/schema.d.ts"`.
 
 `src/test/setup.ts`: `import '@testing-library/jest-dom/vitest'` и `afterEach(cleanup)`. MSW-сервер добавится в Task 3.
 
@@ -78,7 +78,7 @@ Expected: FAIL, модуль `./env` не найден.
 
 - [ ] **Step 5: Реализовать `src/config/env.ts`**
 
-`env.ts`: zod-схема с `z.string().url()` для трёх URL, `z.string().min(1)` для app id; `parseEnv` вызывает `safeParse` и бросает `Error` с перечислением полей из `issues`; `export const env = parseEnv(import.meta.env)`.
+`env.ts`: zod-схема с `z.url()` для трёх URL, `z.string().min(1)` для app id; `parseEnv` вызывает `safeParse` и бросает `Error` с перечислением полей из `issues`; `export const env = parseEnv(import.meta.env)`.
 
 - [ ] **Step 6: `.env.example` и чистка шаблона**
 
