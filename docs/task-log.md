@@ -19,3 +19,4 @@
 | 2026-11-19 | Спека и план | `b92f0fc` | Первая версия спеки и плана | — | — |
 | 2026-11-19 | Правки спеки | `3cd50bf` | Только паспортистки, свой дизайн, раскладка карточки по RoomsHub, ручка `/hotels`, `url` у документа, CORS и телефон в зависимостях бэкенда | Сверено с кодом `contactless-check-in` | Контракты `/hotels` и `url` предложены, на бэкенде их ещё нет |
 | 2026-11-19 | Node и Vite | `2efa806` | `.nvmrc` = 22, Vite 7.3.8, `@vitejs/plugin-react` 5 | `npm run lint`, `npm run build` | — |
+| 2026-11-19 | Task 1: инструменты, тесты, env | `022e241` | Зависимости, Tailwind-плагин, Vitest + jsdom, alias `@`, порт 3001, `env.ts` на zod, `.env.example`, чистка шаблона. Отличия от плана: Vitest 5 вместо 3.2 (peer у jest-dom 8), zod 4 вместо 3 (уязвимость GHSA-mrhx-c7xc-m3w5), тестовые env в конфиге Vitest | `npm test` 2/2, `typecheck` (app и node), `lint`, `build`, `npm audit` 0 | — |
