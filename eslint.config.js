@@ -25,4 +25,9 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // shadcn/ui exports cva variants next to components by design
+    files: ['src/components/ui/**/*.tsx'],
+    rules: {'react-refresh/only-export-components': 'off'},
+  },
 )

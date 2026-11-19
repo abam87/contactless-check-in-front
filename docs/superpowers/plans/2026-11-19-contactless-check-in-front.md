@@ -20,6 +20,7 @@
 - UI-компоненты берутся из `src/components/ui` (shadcn/ui). Цвета только через токены темы из `globals.css`, без захардкоженных hex и ярких классов Tailwind (`bg-red-500` и т. п.) в фичах.
 - С сайта `wf_frontend_next` ничего не переносить.
 - Коммиты conventional commits, в конце сообщения строка `Co-Authored-By` текущей модели.
+- Коммитить только по просьбе пользователя. Шаги «Commit» ниже выполнять, когда пользователь попросит; до этого изменения остаются в рабочей копии.
 - Журнал задач `docs/task-log.md`: в сообщении коммита задачи строка `Task: N`; после коммита дописать в журнал строку (дата, задача, хеш, что сделано, какие проверки прошли, известные проблемы) и закоммитить `docs: log task N`. Найденную позже ошибку записывать к задаче, где она появилась, со ссылкой на коммит-исправление.
 
 ## Review Focus
@@ -113,10 +114,13 @@ git commit -m "chore: tooling, tailwind, vitest, env config"
 
 Сначала создать `src/styles/globals.css` с одной строкой `@import "tailwindcss";` и импортировать его в `main.tsx`: без этого `shadcn init` не найдёт Tailwind.
 
+У текущего shadcn CLI у `init` нет `--base-color`, он работает пресетами. Поэтому `components.json` пишется руками (style `new-york`, `baseColor: stone`, `iconLibrary: lucide`), `src/lib/utils.ts` с `cn` тоже, затем:
+
 ```bash
-npx shadcn@latest init --base-color stone
-npx shadcn@latest add button badge card dialog input label native-select skeleton spinner table textarea tooltip
+npx shadcn@latest add button badge card dialog input label native-select skeleton spinner table textarea tooltip --yes
 ```
+
+После `add` проверить импорты: CLI может подставить `import {cn} from "cn"` и поставить посторонний npm-пакет `cn`. Пакет удалить, импорт заменить на `@/lib/utils`.
 
 `components.json`: style `new-york`, `tsx: true`, `cssVariables: true`, `css: src/styles/globals.css`, алиасы `@/components`, `@/lib/utils`. Сгенерированный код компонентов не править, кроме `badge.tsx` (Step 4).
 
@@ -171,6 +175,8 @@ Expected: FAIL, `./link` не найден, у `Badge` нет варианта `
 - `--warning-soft: #f6eedd`, `--warning-foreground: #7a5a1e`; `--success-soft: #e6f0e8`, `--success-foreground: #3d6b4a`; `--danger-soft: #f6e5e3`, `--danger-foreground: #8f3b34`; `--neutral-soft: #efeeec`, `--neutral-foreground: #57534e`;
 - `--radius: 0.5rem`, `--font-sans: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`.
 Все новые переменные завести в `@theme inline` как `--color-*`. `body {font-size: 14px; font-family: var(--font-sans)}`. В `main.tsx` импортировать `@/styles/globals.css`.
+
+В `eslint.config.js` для `src/components/ui/**` выключить `react-refresh/only-export-components`: shadcn экспортирует варианты `cva` рядом с компонентами.
 
 `badge.tsx`: добавить в `badgeVariants` варианты `neutral: 'bg-neutral-soft text-neutral-foreground border-transparent'`, `warning`, `success`, `danger` по тому же образцу.
 
@@ -316,7 +322,7 @@ Expected: FAIL, модули не найдены.
 
 - [ ] **Step 3: Реализовать auth, providers, router**
 
-`RequireAuth`: `useLogto()`; `isLoading` -> `<Spinner role="status"/>`; `!isAuthenticated` -> `useEffect(() => signIn(origin + '/callback'))`, возвращает `null`; иначе `<Outlet/>`. `CallbackPage`: `useHandleSignInCallback(() => navigate('/checkins', {replace: true}))`, при `error` показывает `ErrorMessage` с текстом ошибки и ссылкой «Войти ещё раз». `Providers`: снаружи `LogtoProvider config={logtoConfig}`, внутри компонент `QueryProvider`, который создаёт `QueryClient` один раз через `useState` с `QueryCache({onError})` и `MutationCache({onError})`: если `error instanceof ApiError && error.status === 401` -> `signIn(origin + '/callback')`; `defaultOptions.queries = {retry: 1, staleTime: 30_000}`. `router`: `createBrowserRouter([{path: '/callback', element: <CallbackPage/>}, {element: <RequireAuth/>, children: [{element: <AppShell/>, children: [{index: true, element: <Navigate to="/checkins" replace/>}, {path: 'checkins', element: <CheckinsPage/>}, {path: 'checkins/:bookingId', element: <CheckinPage/>}]}]}, {path: '*', element: <EmptyState title="Страница не найдена"/>}])`. `AppShell`: имя из `fetchUserInfo()` (`name ?? username ?? email`), кнопка «Выйти» -> `signOut(window.location.origin)`. Заглушки страниц возвращают заголовок.
+`RequireAuth`: `useLogto()`; `isLoading` -> `<Spinner role="status"/>`; `!isAuthenticated` -> `useEffect(() => signIn(origin + '/callback'))`, возвращает `null`; иначе `<Outlet/>`. `CallbackPage`: `useHandleSignInCallback(() => navigate('/checkins', {replace: true}))`, при `error` показывает `ErrorMessage` с текстом ошибки и ссылкой «Войти ещё раз». `Providers`: снаружи `LogtoProvider config={logtoConfig}`, внутри `TooltipProvider` (его требует `Tooltip` из shadcn) и компонент `QueryProvider`, который создаёт `QueryClient` один раз через `useState` с `QueryCache({onError})` и `MutationCache({onError})`: если `error instanceof ApiError && error.status === 401` -> `signIn(origin + '/callback')`; `defaultOptions.queries = {retry: 1, staleTime: 30_000}`. `router`: `createBrowserRouter([{path: '/callback', element: <CallbackPage/>}, {element: <RequireAuth/>, children: [{element: <AppShell/>, children: [{index: true, element: <Navigate to="/checkins" replace/>}, {path: 'checkins', element: <CheckinsPage/>}, {path: 'checkins/:bookingId', element: <CheckinPage/>}]}]}, {path: '*', element: <EmptyState title="Страница не найдена"/>}])`. `AppShell`: имя из `fetchUserInfo()` (`name ?? username ?? email`), кнопка «Выйти» -> `signOut(window.location.origin)`. Заглушки страниц возвращают заголовок.
 
 - [ ] **Step 4: Проверить**
 
