@@ -14,6 +14,7 @@
 
 - Node 22 (`.nvmrc`), Vite 7. Перед командами `nvm use`.
 - TypeScript strict, `npm run typecheck` без ошибок после каждой задачи.
+- Форматирование Prettier в стиле шаблона Vite (`.prettierrc.json`: 2 пробела, одинарные кавычки, без точек с запятой, висячие запятые, ширина 100). После каждой задачи `npm run format` и `npm run format:check`. `docs/` и сгенерированный `schema.d.ts` не форматируются.
 - API префикс `/api/v1/contactless_checkin`, типы только из `src/api/schema.d.ts`, руками схему не править.
 - Токен к API только из `useLogto().getAccessToken(env.VITE_LOGTO_API_RESOURCE)`. Никаких ключей сервиса в коде и env.
 - Все тексты интерфейса на русском, подписи статусов и типов документов ровно как в спеке.
@@ -204,15 +205,15 @@ git commit -m "feat: shadcn ui kit with calm custom theme"
 - Test: `src/api/client.test.ts`, `src/api/checkins.test.ts`
 
 **Interfaces:**
-- Produces в `types.ts`: `CheckinOut`, `CheckinWithDocumentsOut`, `CheckinDocumentOut`, `CheckinPageOut`, `CheckinStatusUpdateIn`, `CheckinStatus` как `components['schemas'][...]` из `schema.d.ts`; `Hotel = {id: string; name: string}` объявлен руками, пока ручки `/hotels` нет в схеме, после появления заменить алиасом.
-- Produces в `client.ts`: `class ApiError extends Error {status: number; detail: string}`; `type GetToken = () => Promise<string | null>`; `interface ApiClient {request<T>(path: string, init?: RequestInit & {query?: Record<string, string | number | undefined>}): Promise<T>}`; `createApiClient(opts: {baseUrl: string; getToken: GetToken; fetchFn?: typeof fetch}): ApiClient`.
+- Produces в `types.ts`: `CheckinOut`, `CheckinWithDocumentsOut`, `CheckinDocumentOut`, `CheckinPageOut`, `CheckinStatusUpdateIn`, `CheckinStatus` как `components['schemas'][...]` из `schema.d.ts`; временные `CheckinDocument = CheckinDocumentOut & {url?: string | null}`, `CheckinWithDocuments` (документы типа `CheckinDocument`) и `Hotel = {id: string; name: string}`: `url` и `/hotels` в схеме ещё нет, после их появления заменить алиасами. `get` и `updateStatus` возвращают `CheckinWithDocuments`, `uploadDocument` — `CheckinDocument`.
+- Produces в `client.ts`: `class ApiError extends Error {status: number; detail: string}`, где ошибка `getToken` даёт `ApiError(401)` (тот же повторный вход, что при 401 от API), сетевой сбой — `ApiError(0, 'Нет связи с сервером')`, а `AbortError` пробрасывается как есть; `bookingId` в путях экранируется `encodeURIComponent`; `type GetToken = () => Promise<string | null>`; `interface ApiClient {request<T>(path: string, init?: RequestInit & {query?: Record<string, string | number | undefined>}): Promise<T>}`; `createApiClient(opts: {baseUrl: string; getToken: GetToken; fetchFn?: typeof fetch}): ApiClient`.
 - Produces в `checkins.ts`: `interface CheckinsFilters {hotelId?: string; guestPhone?: string; status?: CheckinStatus; limit?: number; offset?: number}`; `checkinsApi(client: ApiClient)` с методами `list(filters): Promise<CheckinPageOut>`, `get(bookingId: string): Promise<CheckinWithDocumentsOut>`, `updateStatus(bookingId: string, body: CheckinStatusUpdateIn): Promise<CheckinWithDocumentsOut>`, `uploadDocument(bookingId: string, input: {documentType: string; file: File}): Promise<CheckinDocumentOut>`, `listHotels(): Promise<Hotel[]>` (`GET /hotels`); `type CheckinsApi = ReturnType<typeof checkinsApi>`.
 - Produces в тестах: `server` MSW с `handlers`, `fixtures.checkins: CheckinWithDocumentsOut[]` по одному заезду на статус, `fixtures.page(items)`.
 
 - [ ] **Step 1: Сгенерировать схему**
 
 Run: `npm run api:types`
-Expected: появился `src/api/schema.d.ts` с `CheckinStatus` и четырьмя путями `/api/v1/contactless_checkin/...`. Если сеть недоступна, скопировать `openapi.json` локально и сгенерировать из файла, результат тот же.
+Expected: появился `src/api/schema.d.ts` с `CheckinStatus`, четырьмя путями `/api/v1/contactless_checkin/checkins...` и `healthcheck`. Если сеть недоступна, скопировать `openapi.json` локально и сгенерировать из файла, результат тот же.
 
 - [ ] **Step 2: Поднять MSW в тестах**
 
@@ -257,6 +258,8 @@ test('updateStatus returns ApiError 409 for already moderated', async () => {
 
 Run: `npm test`
 Expected: FAIL, модули `./client`, `./checkins` не найдены.
+
+Тесты API запускать в среде node (`// @vitest-environment node` в начале файла): jsdom подменяет `File` и `FormData`, и multipart через `fetch` из Node теряет имя файла.
 
 - [ ] **Step 5: Реализовать `client.ts` и `checkins.ts`**
 
@@ -390,7 +393,7 @@ Expected: FAIL.
 
 - [ ] **Step 3: Реализовать**
 
-`CheckinFilters`: `NativeSelect` статуса (`STATUS_OPTIONS`), `NativeSelect` отеля (пункт «Все отели» + отели из `useHotelsQuery`, по `name`; селект не рендерится, пока список не загружен или при ошибке), форма с `Input` телефона (placeholder «+79991234567, точное совпадение») и кнопкой «Найти», submit вызывает `setFilter('phone', value.trim())`. `CheckinsTable`: `Table` из UI-кита, колонки «Гость», «Телефон», «Отель», «Заезд», «Выезд», «Статус»; `isLoading` -> 5 строк `Skeleton`; пустой список -> `EmptyState title="Заездов не найдено"`; строка `onClick -> navigate(`/checkins/${booking_id}`)`, `className="cursor-pointer hover:bg-muted"`. `CheckinsPage`: заголовок «Заезды», фильтры, таблица, `Pagination`, ошибка запроса -> `ErrorMessage` с `error.detail`.
+`CheckinFilters`: `NativeSelect` статуса (`STATUS_OPTIONS`), `NativeSelect` отеля (пункт «Все отели» + отели из `useHotelsQuery`, по `name`; селект не рендерится, пока список не загружен или при ошибке), форма с `Input` телефона (placeholder «+79991234567, точное совпадение») и кнопкой «Найти», submit вызывает `setFilter('phone', value.trim())`. Номер брони (спека, «Список»): когда бэкенд отдаст `booking_number` и фильтр по нему, добавить второе поле «Номер брони» (`^\d+B?$` без учёта регистра, `B` приводится к заглавной, параметр URL `booking`), колонку номера и источник по суффиксу: `B` — «Ghotel», без суффикса — «Сайт» (`bookingSource(number)` в `src/lib/booking.ts` с тестом). До этого только телефон. `CheckinsTable`: `Table` из UI-кита, колонки «Гость», «Телефон», «Отель», «Заезд», «Выезд», «Статус»; `isLoading` -> 5 строк `Skeleton`; пустой список -> `EmptyState title="Заездов не найдено"`; строка `onClick -> navigate(`/checkins/${booking_id}`)`, `className="cursor-pointer hover:bg-muted"`. `CheckinsPage`: заголовок «Заезды», фильтры, таблица, `Pagination`, ошибка запроса -> `ErrorMessage` с `error.detail`.
 
 - [ ] **Step 4: Проверить**
 
@@ -500,6 +503,8 @@ test('submits multipart with chosen type and file, then list refreshes', async (
 test('client-side validation blocks oversize file', async () => { /* 'Файл больше 10 МБ', запрос не отправлен */ })
 test('server 415 shows unsupported message', async () => { /* server.use(POST -> 415) -> 'Поддерживаются PDF, JPG и PNG' */ })
 test('server 413 shows size message', async () => { /* 413 -> 'Файл больше 10 МБ' */ })
+// В jsdom `File` из userEvent.upload приходит в MSW без имени (см. Task 3). Проверять `document_type` и сам факт файла, не имя;
+// если понадобится имя — подменить `globalThis.File/FormData` на версии из Node в этом тесте.
 ```
 
 - [ ] **Step 2: Убедиться, что тесты падают**
@@ -533,8 +538,8 @@ git commit -m "feat: upload check-in documents with client and server validation
 - Test: `src/features/documents/DocumentsList.test.tsx`
 
 **Interfaces:**
-- Consumes: `CheckinDocumentOut` из карточки, `Dialog`, `documentTypeLabel`. Пока в `schema.d.ts` нет `url`, в `documentTypes.ts` объявить `type DocumentWithUrl = CheckinDocumentOut & {url?: string | null}` и убрать после `npm run api:types`, когда бэкенд добавит поле.
-- Produces: `DocumentViewer({document: DocumentWithUrl, open, onOpenChange})`: `content_type` с префиксом `image/` -> `<img src={url} alt={filename}>`, `application/pdf` -> `<iframe src={url} title={filename}>`; нет `url` или `img` сработал `onError` -> текст «Просмотр недоступен» и ссылка «Открыть в новой вкладке», если `url` есть.
+- Consumes: `CheckinDocument` из `@/api/types` (временный тип с необязательным `url`, объявлен в Task 3), `Dialog`, `documentTypeLabel`.
+- Produces: `DocumentViewer({document: CheckinDocument, open, onOpenChange})`: `content_type` с префиксом `image/` -> `<img src={url} alt={filename}>`, `application/pdf` -> `<iframe src={url} title={filename}>`; нет `url` или `img` сработал `onError` -> текст «Просмотр недоступен» и ссылка «Открыть в новой вкладке», если `url` есть.
 - Produces: в `DocumentsList` плитка стала кнопкой с `aria-label="Открыть {filename}"`: для `image/*` с `url` внутри миниатюра `<img loading="lazy" className="aspect-[4/3] w-full object-cover">`, для PDF иконка `FileText`; без `url` или при `onError` миниатюры — заглушка «Просмотр недоступен», плитка без `url` `disabled`.
 
 - [ ] **Step 1: Написать падающие тесты**
@@ -595,7 +600,7 @@ Expected: сборка успешна, curl печатает `200` (fallback н�
 
 - [ ] **Step 3: CI и README**
 
-`.github/workflows/ci.yml`: `actions/checkout@v4`, `actions/setup-node@v4` с `node-version: 22` и `cache: npm`, шаги `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`. `README.md`: назначение, запуск (`cp .env.example .env.local`, `npm i`, `npm run dev`), команды, настройка Logto (создать SPA-приложение, redirect URI `http://localhost:3001/callback` и прод, post sign-out URI, API resource с индикатором `https://contactless.wf-hotels.ru/api`), раздел «Зависимости от бэкенда» со ссылкой на спеку.
+`.github/workflows/ci.yml`: `actions/checkout@v4`, `actions/setup-node@v4` с `node-version: 22` и `cache: npm`, шаги `npm ci`, `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`. `README.md`: назначение, запуск (`cp .env.example .env.local`, `npm i`, `npm run dev`), команды, настройка Logto (создать SPA-приложение, redirect URI `http://localhost:3001/callback` и прод, post sign-out URI, API resource с индикатором `https://contactless.wf-hotels.ru/api`), раздел «Зависимости от бэкенда» со ссылкой на спеку.
 
 - [ ] **Step 4: Проверить**
 
