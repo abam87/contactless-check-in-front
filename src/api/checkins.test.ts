@@ -1,0 +1,102 @@
+// @vitest-environment node
+// API-тестам не нужен DOM, а jsdom подменяет File/FormData и ломает multipart через fetch из Node.
+import { http, HttpResponse } from 'msw'
+import { accepted, onModeration } from '@/test/fixtures/checkins'
+import { API } from '@/test/msw/handlers'
+import { server } from '@/test/msw/server'
+import { checkinsApi } from './checkins'
+import { createApiClient } from './client'
+
+const api = checkinsApi(
+  createApiClient({ baseUrl: 'https://api.test', getToken: async () => 'tok' }),
+)
+
+test('list maps filters to query params', async () => {
+  let params = new URLSearchParams()
+  server.use(
+    http.get(`${API}/checkins`, ({ request }) => {
+      params = new URL(request.url).searchParams
+      return HttpResponse.json({ items: [], total: 0, limit: 50, offset: 50 })
+    }),
+  )
+  await api.list({ hotelId: '1', status: 'checkin_on_moderation', offset: 50 })
+  expect(Object.fromEntries(params)).toEqual({
+    hotel_id: '1',
+    status: 'checkin_on_moderation',
+    limit: '50',
+    offset: '50',
+  })
+})
+
+test('list returns the filtered page', async () => {
+  const result = await api.list({ status: 'checkin_on_moderation' })
+  expect(result.total).toBe(1)
+  expect(result.items[0].booking_id).toBe(onModeration.booking_id)
+})
+
+test('get returns a check-in with documents and their urls', async () => {
+  const checkin = await api.get(onModeration.booking_id)
+  expect(checkin.documents.map((document) => document.url)).toEqual([
+    'https://files.test/passport.jpg',
+    'https://files.test/registration.pdf',
+  ])
+})
+
+test('get rejects with 404 for an unknown id', async () => {
+  await expect(api.get('99999999-9999-4999-8999-999999999999')).rejects.toMatchObject({
+    status: 404,
+  })
+})
+
+test('booking id is encoded into the path', async () => {
+  let path = ''
+  server.use(
+    http.get(`${API}/checkins/:bookingId`, ({ request }) => {
+      path = new URL(request.url).pathname
+      return HttpResponse.json({}, { status: 404 })
+    }),
+  )
+  await api.get('a/../b?x').catch(() => undefined)
+  expect(path).toBe('/api/v1/contactless_checkin/checkins/a%2F..%2Fb%3Fx')
+})
+
+test('uploadDocument sends multipart with document_type and file', async () => {
+  let documentType: FormDataEntryValue | null = null
+  let file: FormDataEntryValue | null = null
+  let contentType: string | null = null
+  server.use(
+    http.post(`${API}/checkins/:bookingId/documents`, async ({ request }) => {
+      contentType = request.headers.get('Content-Type')
+      const form = await request.formData()
+      documentType = form.get('document_type')
+      file = form.get('file')
+      return HttpResponse.json({}, { status: 201 })
+    }),
+  )
+  await api.uploadDocument(onModeration.booking_id, {
+    documentType: 'passport_main',
+    file: new File(['jpeg'], 'passport.jpg', { type: 'image/jpeg' }),
+  })
+  expect(contentType).toMatch(/^multipart\/form-data; boundary=/)
+  expect(documentType).toBe('passport_main')
+  expect(file).toBeInstanceOf(File)
+  expect((file as unknown as File).name).toBe('passport.jpg')
+})
+
+test('listHotels returns id and name', async () => {
+  await expect(api.listHotels()).resolves.toEqual([{ id: '1', name: 'Винтерфелл Арбат' }])
+})
+
+test('updateStatus sends the body and returns the updated check-in', async () => {
+  const result = await api.updateStatus(onModeration.booking_id, {
+    status: 'checkin_rejected',
+    comment: 'Фото нечитаемое',
+  })
+  expect(result).toMatchObject({ status: 'checkin_rejected', status_comment: 'Фото нечитаемое' })
+})
+
+test('updateStatus returns ApiError 409 for already moderated', async () => {
+  await expect(
+    api.updateStatus(accepted.booking_id, { status: 'checkin_accepted', comment: null }),
+  ).rejects.toMatchObject({ status: 409 })
+})
