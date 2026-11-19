@@ -1,5 +1,5 @@
 function App() {
-	return <main>Contactless check-in</main>
+  return <main>Contactless check-in</main>
 }
 
 export default App
