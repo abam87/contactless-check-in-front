@@ -13,12 +13,16 @@ export const checkinsKeys = {
 
 export const hotelsKeys = { all: ['hotels'] as const }
 
+/** Как часто список перечитывается сам, пока вкладка на экране: новые заезды на проверке появляются без перезагрузки. */
+export const LIST_REFRESH_MS = 60_000
+
 export function useCheckinsQuery(filters: CheckinsFilters) {
   const api = useApi()
   return useQuery({
     queryKey: checkinsKeys.list(filters),
     queryFn: () => api.list(filters),
     placeholderData: (previous) => previous,
+    refetchInterval: LIST_REFRESH_MS,
   })
 }
 

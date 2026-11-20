@@ -24,6 +24,7 @@ export const onModeration: CheckinWithDocuments = {
   booking_id: '22222222-2222-4222-8222-222222222222',
   guest_name: 'Борис Проверка',
   status: 'checkin_on_moderation',
+  check_in: '2026-11-21T14:00:00Z',
   documents: [
     {
       booking_id: '22222222-2222-4222-8222-222222222222',
@@ -32,6 +33,14 @@ export const onModeration: CheckinWithDocuments = {
       s3_key: 'uploads/passport.jpg',
       content_type: 'image/jpeg',
       url: 'https://files.test/passport.jpg',
+    },
+    {
+      booking_id: '22222222-2222-4222-8222-222222222222',
+      document_type: 'other',
+      filename: 'visa.png',
+      s3_key: 'uploads/visa.png',
+      content_type: 'image/png',
+      url: 'https://files.test/visa.png',
     },
     {
       booking_id: '22222222-2222-4222-8222-222222222222',
@@ -44,11 +53,33 @@ export const onModeration: CheckinWithDocuments = {
   ],
 }
 
+/** Второй заезд на проверке, с более поздней датой: в списке бэкенда он идёт первым. */
+export const onModerationLater: CheckinWithDocuments = {
+  ...base,
+  booking_id: '55555555-5555-4555-8555-555555555555',
+  guest_name: 'Дарья Следующая',
+  guest_phone: '+79995550055',
+  status: 'checkin_on_moderation',
+  check_in: '2026-11-25T14:00:00Z',
+  check_out: '2026-11-27T12:00:00Z',
+  documents: [
+    {
+      booking_id: '55555555-5555-4555-8555-555555555555',
+      document_type: 'passport_main',
+      filename: 'passport-2.jpg',
+      s3_key: 'uploads/passport-2.jpg',
+      content_type: 'image/jpeg',
+      url: 'https://files.test/passport-2.jpg',
+    },
+  ],
+}
+
 export const accepted: CheckinWithDocuments = {
   ...base,
   booking_id: '33333333-3333-4333-8333-333333333333',
   guest_name: 'Вера Принята',
   status: 'checkin_accepted',
+  check_in: '2026-11-22T14:00:00Z',
   hotel_id: '77',
   documents: [
     {
@@ -66,6 +97,7 @@ export const rejected: CheckinWithDocuments = {
   booking_id: '44444444-4444-4444-8444-444444444444',
   guest_name: 'Глеб Отклонён',
   status: 'checkin_rejected',
+  check_in: '2026-11-19T14:00:00Z',
   status_comment: 'Фото нечитаемое',
   documents: [],
 }
@@ -79,9 +111,17 @@ function toListItem(checkin: CheckinWithDocuments): CheckinOut {
   return item
 }
 
+/** Порядок как у бэкенда: по дате заезда от поздних к ранним, при равенстве по id. */
+function byCheckInDesc(a: CheckinWithDocuments, b: CheckinWithDocuments) {
+  return b.check_in.localeCompare(a.check_in) || a.booking_id.localeCompare(b.booking_id)
+}
+
 export function page(items: CheckinWithDocuments[], limit = 50, offset = 0): CheckinPageOut {
   return {
-    items: items.slice(offset, offset + limit).map(toListItem),
+    items: [...items]
+      .sort(byCheckInDesc)
+      .slice(offset, offset + limit)
+      .map(toListItem),
     total: items.length,
     limit,
     offset,
@@ -89,7 +129,7 @@ export function page(items: CheckinWithDocuments[], limit = 50, offset = 0): Che
 }
 
 export const fixtures = {
-  checkins: [docsWaiting, onModeration, accepted, rejected],
+  checkins: [docsWaiting, onModeration, onModerationLater, accepted, rejected],
   hotels,
   page,
 }

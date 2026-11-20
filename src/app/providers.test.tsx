@@ -69,7 +69,7 @@ test('a successful response clears the re-login guard', async () => {
       <CheckinsCount />
     </Providers>,
   )
-  expect(await screen.findByText('total 4')).toBeInTheDocument()
+  expect(await screen.findByText('total 5')).toBeInTheDocument()
   expect(sessionStorage.getItem('auth:reauth')).toBeNull()
 })
 

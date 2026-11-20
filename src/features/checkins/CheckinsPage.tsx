@@ -1,3 +1,42 @@
+import { ApiError } from '@/api/client'
+import { useCheckinsQuery } from '@/api/queries'
+import { EmptyState } from '@/components/common/EmptyState'
+import { ErrorMessage } from '@/components/common/ErrorMessage'
+import { Pagination } from '@/components/common/Pagination'
+import { CheckinFilters } from './CheckinFilters'
+import { CheckinsTable } from './CheckinsTable'
+import { PAGE_SIZE, useCheckinsFilters } from './useCheckinsFilters'
+
+function errorText(error: unknown) {
+  return error instanceof ApiError ? error.detail : 'Не удалось загрузить заезды'
+}
+
 export function CheckinsPage() {
-  return <h1 className="text-xl font-semibold">Заезды</h1>
+  const { filters, page, setFilters, setPage } = useCheckinsFilters()
+  const { data, error, isPlaceholderData } = useCheckinsQuery(filters)
+
+  return (
+    <div className="flex flex-col gap-4">
+      <h1 className="text-xl font-semibold">Заезды</h1>
+      <CheckinFilters filters={filters} onChange={setFilters} />
+
+      {error && !data && <ErrorMessage>{errorText(error)}</ErrorMessage>}
+      {/* Фоновое обновление не удалось: таблицу не убираем, с ней можно работать дальше. */}
+      {error && data && (
+        <ErrorMessage>
+          Не удалось обновить список: {errorText(error)}. Показаны прежние данные.
+        </ErrorMessage>
+      )}
+
+      {data?.items.length === 0 ? (
+        <EmptyState title="Заездов не найдено">Попробуйте изменить фильтры.</EmptyState>
+      ) : (
+        !(error && !data) && <CheckinsTable items={data?.items} isStale={isPlaceholderData} />
+      )}
+
+      {data && (
+        <Pagination total={data.total} page={page} pageSize={PAGE_SIZE} onChange={setPage} />
+      )}
+    </div>
+  )
 }

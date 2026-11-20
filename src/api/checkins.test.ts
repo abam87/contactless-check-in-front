@@ -1,7 +1,7 @@
 // @vitest-environment node
 // API-тестам не нужен DOM, а jsdom подменяет File/FormData и ломает multipart через fetch из Node.
 import { http, HttpResponse } from 'msw'
-import { accepted, onModeration } from '@/test/fixtures/checkins'
+import { accepted, docsWaiting, onModeration, onModerationLater } from '@/test/fixtures/checkins'
 import { API } from '@/test/msw/handlers'
 import { server } from '@/test/msw/server'
 import { checkinsApi } from './checkins'
@@ -28,16 +28,36 @@ test('list maps filters to query params', async () => {
   })
 })
 
-test('list returns the filtered page', async () => {
+test('list returns the filtered page, latest arrival first like the backend', async () => {
   const result = await api.list({ status: 'checkin_on_moderation' })
-  expect(result.total).toBe(1)
-  expect(result.items[0].booking_id).toBe(onModeration.booking_id)
+  expect(result.total).toBe(2)
+  expect(result.items.map((item) => item.booking_id)).toEqual([
+    onModerationLater.booking_id,
+    onModeration.booking_id,
+  ])
+})
+
+test('mock backend remembers a status change', async () => {
+  await api.updateStatus(onModeration.booking_id, { status: 'checkin_accepted', comment: null })
+  expect((await api.get(onModeration.booking_id)).status).toBe('checkin_accepted')
+  expect((await api.list({ status: 'checkin_on_moderation' })).total).toBe(1)
+})
+
+test('mock backend keeps an uploaded document and moves waiting check-in to moderation', async () => {
+  await api.uploadDocument(docsWaiting.booking_id, {
+    documentType: 'passport_main',
+    file: new File(['x'], 'p.jpg', { type: 'image/jpeg' }),
+  })
+  const checkin = await api.get(docsWaiting.booking_id)
+  expect(checkin.documents).toHaveLength(1)
+  expect(checkin.status).toBe('checkin_on_moderation')
 })
 
 test('get returns a check-in with documents and their urls', async () => {
   const checkin = await api.get(onModeration.booking_id)
   expect(checkin.documents.map((document) => document.url)).toEqual([
     'https://files.test/passport.jpg',
+    'https://files.test/visa.png',
     'https://files.test/registration.pdf',
   ])
 })

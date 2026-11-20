@@ -4,17 +4,24 @@ import { fixtures, page } from '@/test/fixtures/checkins'
 
 export const API = 'https://api.test/api/v1/contactless_checkin'
 
-const findCheckin = (id: unknown) => fixtures.checkins.find((checkin) => checkin.booking_id === id)
+/** Состояние «бэкенда» в памяти: смена статуса и загрузка видны следующим запросам. Сбрасывается после каждого теста. */
+let checkins = structuredClone(fixtures.checkins)
+
+export function resetMockDb() {
+  checkins = structuredClone(fixtures.checkins)
+}
+
+const findCheckin = (id: unknown) => checkins.find((checkin) => checkin.booking_id === id)
 const notFound = () => HttpResponse.json({ detail: 'Check-in not found' }, { status: 404 })
 
-/** Ведут себя как бэкенд: фильтры списка, 404, 409 при повторной модерации. */
+/** Ведут себя как бэкенд: фильтры и порядок списка, 404, 409 при повторной модерации, смена статуса при загрузке. */
 export const handlers = [
   http.get(`${API}/checkins`, ({ request }) => {
     const params = new URL(request.url).searchParams
     const status = params.get('status')
     const hotelId = params.get('hotel_id')
     const phone = params.get('guest_phone')
-    const items = fixtures.checkins.filter(
+    const items = checkins.filter(
       (checkin) =>
         (!status || checkin.status === status) &&
         (!hotelId || checkin.hotel_id === hotelId) &&
@@ -40,11 +47,9 @@ export const handlers = [
       )
     }
     const body = (await request.json()) as CheckinStatusUpdateIn
-    return HttpResponse.json({
-      ...checkin,
-      status: body.status,
-      status_comment: body.comment ?? null,
-    })
+    checkin.status = body.status
+    checkin.status_comment = body.comment ?? null
+    return HttpResponse.json(checkin)
   }),
 
   http.post(`${API}/checkins/:bookingId/documents`, async ({ params, request }) => {
@@ -60,6 +65,8 @@ export const handlers = [
       content_type: 'image/jpeg',
       url: 'https://files.test/new.jpg',
     }
+    checkin.documents.push(document)
+    if (checkin.status === 'docs_waiting') checkin.status = 'checkin_on_moderation'
     return HttpResponse.json(document, { status: 201 })
   }),
 

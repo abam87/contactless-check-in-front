@@ -12,6 +12,7 @@ export default defineConfig({
     globals: true,
     setupFiles: ['src/test/setup.ts'],
     env: {
+      TZ: 'UTC', // даты в тестах не зависят от пояса машины
       VITE_API_BASE_URL: 'https://api.test',
       VITE_LOGTO_ENDPOINT: 'https://logto.test',
       VITE_LOGTO_APP_ID: 'test-app',
