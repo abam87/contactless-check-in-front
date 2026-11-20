@@ -31,6 +31,9 @@
 - Файл больше 10 МБ или не PDF/JPEG/PNG: понятное сообщение и до отправки, и при 413/415 от сервера. Тест в Task 7.
 - `room_id: null`, `hotel_id`, которого нет в `/hotels`, и недоступная ручка `/hotels`: показываем «Не назначен» и сырой id, фильтр по отелю скрыт, список работает. Тесты в Task 5 и Task 6.
 - У документа ещё нет `url` (бэкенд не обновлён) или картинка по ссылке не загрузилась: «Просмотр недоступен», остальная карточка работает. Тест в Task 8.
+- Решение необратимо (бэкенд меняет статус только из «На проверке»): ни «Принять», ни «Отклонить» не отправляют запрос без подтверждения, в том числе из просмотра документа. Тесты в Task 6 и Task 8.
+- Ссылка на файл живёт 15 минут: карточка перечитывается каждые 10 минут, поворот и масштаб в просмотре при этом не сбрасываются. Тест в Task 8.
+- Один образ на стейдж и прод: настройки приходят из `config.js` при старте контейнера, `index.html` и `config.js` не кэшируются. Проверка в Task 9.
 
 ---
 
@@ -354,7 +357,7 @@ git commit -m "feat: logto auth, query provider, router and app shell"
 
 **Files:**
 - Create: `src/features/checkins/statuses.ts`, `src/features/checkins/StatusBadge.tsx`, `src/features/checkins/useCheckinsFilters.ts`, `src/features/checkins/CheckinFilters.tsx`, `src/features/checkins/CheckinsTable.tsx`, `src/components/common/Pagination.tsx`, `src/lib/format.ts`
-- Modify: `src/features/checkins/CheckinsPage.tsx`
+- Modify: `src/features/checkins/CheckinsPage.tsx`, `src/api/queries.ts` (автообновление списка)
 - Test: `src/features/checkins/statuses.test.ts`, `src/features/checkins/useCheckinsFilters.test.tsx`, `src/features/checkins/CheckinsPage.test.tsx`
 
 **Interfaces:**
@@ -362,6 +365,7 @@ git commit -m "feat: logto auth, query provider, router and app shell"
 - Produces: `STATUS_LABELS: Record<CheckinStatus, string>` ровно: `docs_waiting: 'Ждём документы'`, `checkin_on_moderation: 'На проверке'`, `checkin_accepted: 'Принят'`, `checkin_rejected: 'Отклонён'`; `STATUS_OPTIONS` для селекта с первым пунктом `{value: '', label: 'Все'}`; `StatusBadge({status})` — `Badge` с вариантом по `STATUS_VARIANTS`: `docs_waiting: 'neutral'`, `checkin_on_moderation: 'warning'`, `checkin_accepted: 'success'`, `checkin_rejected: 'danger'`.
 - Produces: `PAGE_SIZE = 50`; `useCheckinsFilters(): {filters: CheckinsFilters; page: number; setFilter(name: 'status' | 'hotel' | 'phone', value: string): void; setPage(page: number): void}`, состояние в `useSearchParams`, смена фильтра сбрасывает `page` на 1, статус по умолчанию `checkin_on_moderation`, если параметра `status` нет в URL (пустая строка `status=` означает «Все»).
 - Produces: `formatDateTime(iso: string): string` в формате `dd.MM.yyyy HH:mm` (date-fns, локаль `ru`); `Pagination({total, page, pageSize, onChange})` с текстом `«{from}–{to} из {total}»`.
+- Produces: `LIST_REFRESH_MS = 60_000` в `src/api/queries.ts`; `useCheckinsQuery` получает `refetchInterval: LIST_REFRESH_MS` (TanStack Query сам не опрашивает скрытую вкладку, `refetchOnWindowFocus` остаётся по умолчанию).
 
 - [ ] **Step 1: Написать падающие тесты**
 
@@ -393,6 +397,10 @@ test('changing status filter updates url and request', async () => {
 })
 test('shows empty state when no items', async () => { /* server.use(list -> page([])) -> 'Заездов не найдено' */ })
 test('row click navigates to detail', async () => { /* клик по строке -> location.pathname === `/checkins/${booking_id}` */ })
+test('list refreshes itself every minute without skeleton', async () => {
+	// vi.useFakeTimers({shouldAdvanceTime: true}); первый ответ — один заезд, второй — два (server.use с счётчиком вызовов)
+	// await vi.advanceTimersByTimeAsync(LIST_REFRESH_MS) -> появилась вторая строка; первая всё это время в документе, Skeleton не показывался
+})
 ```
 
 - [ ] **Step 2: Убедиться, что тесты падают**
@@ -402,7 +410,7 @@ Expected: FAIL.
 
 - [ ] **Step 3: Реализовать**
 
-`CheckinFilters`: `NativeSelect` статуса (`STATUS_OPTIONS`), `NativeSelect` отеля (пункт «Все отели» + отели из `useHotelsQuery`, по `name`; селект не рендерится, пока список не загружен или при ошибке), форма с `Input` телефона (placeholder «+79991234567, точное совпадение») и кнопкой «Найти», submit вызывает `setFilter('phone', value.trim())`. Номер брони (спека, «Список»): когда бэкенд отдаст `booking_number` и фильтр по нему, добавить второе поле «Номер брони» (`^\d+B?$` без учёта регистра, `B` приводится к заглавной, параметр URL `booking`), колонку номера и источник по суффиксу: `B` — «Ghotel», без суффикса — «Сайт» (`bookingSource(number)` в `src/lib/booking.ts` с тестом). До этого только телефон. `CheckinsTable`: `Table` из UI-кита, колонки «Гость», «Телефон», «Отель», «Заезд», «Выезд», «Статус»; `isLoading` -> 5 строк `Skeleton`; пустой список -> `EmptyState title="Заездов не найдено"`; строка `onClick -> navigate(`/checkins/${booking_id}`)`, `className="cursor-pointer hover:bg-muted"`. `CheckinsPage`: заголовок «Заезды», фильтры, таблица, `Pagination`, ошибка запроса -> `ErrorMessage` с `error.detail`.
+`CheckinFilters`: `NativeSelect` статуса (`STATUS_OPTIONS`), `NativeSelect` отеля (пункт «Все отели» + отели из `useHotelsQuery`, по `name`; селект не рендерится, пока список не загружен или при ошибке), форма с `Input` телефона (placeholder «+79991234567, точное совпадение») и кнопкой «Найти», submit вызывает `setFilter('phone', value.trim())`. Номер брони (спека, «Список»): когда бэкенд отдаст `booking_number` и фильтр по нему, добавить второе поле «Номер брони» (`^\d+B?$` без учёта регистра, `B` приводится к заглавной, параметр URL `booking`), колонку номера и источник по суффиксу: `B` — «Ghotel», без суффикса — «Сайт» (`bookingSource(number)` в `src/lib/booking.ts` с тестом). До этого только телефон. `CheckinsTable`: `Table` из UI-кита, колонки «Гость», «Телефон», «Отель», «Заезд», «Выезд», «Статус»; `isLoading` -> 5 строк `Skeleton`; пустой список -> `EmptyState title="Заездов не найдено"`; строка `onClick -> navigate(`/checkins/${booking_id}`)`, `className="cursor-pointer hover:bg-muted"`. `CheckinsPage`: заголовок «Заезды», фильтры, таблица, `Pagination`, ошибка запроса -> `ErrorMessage` с `error.detail`. Автообновление: скелетон только при `isLoading` (первая загрузка и смена фильтра без данных), при фоновом `isFetching` таблица остаётся на месте; ошибка фонового обновления при уже показанных данных не заменяет таблицу, а выводится строкой над ней.
 
 - [ ] **Step 4: Проверить**
 
@@ -421,13 +429,16 @@ git commit -m "feat: check-ins list with filters, pagination and status badges"
 ### Task 6: Карточка заезда и смена статуса
 
 **Files:**
-- Create: `src/features/checkin/CheckinInfo.tsx`, `src/features/checkin/StatusActions.tsx`
+- Create: `src/features/checkin/CheckinInfo.tsx`, `src/features/checkin/StatusActions.tsx`, `src/features/checkin/ConfirmDecisionDialog.tsx`, `src/features/checkin/rejectReasons.ts`, `src/features/checkin/useNextOnModeration.ts`, `src/features/checkin/NextInQueue.tsx`
 - Modify: `src/features/checkin/CheckinPage.tsx`
-- Test: `src/features/checkin/CheckinPage.test.tsx`, `src/features/checkin/StatusActions.test.tsx`
+- Test: `src/features/checkin/CheckinPage.test.tsx`, `src/features/checkin/StatusActions.test.tsx`, `src/features/checkin/NextInQueue.test.tsx`
 
 **Interfaces:**
-- Consumes: `useCheckinQuery`, `useUpdateStatusMutation`, `StatusBadge`, `formatDateTime`, `useHotelName`, `Card`, `Textarea`, `Button`.
-- Produces: `CheckinInfo({checkin: CheckinWithDocumentsOut})`; `StatusActions({checkin})` — панель «Решение по заселению» с инлайн-комментарием, рендерит `null`, если `checkin.status !== 'checkin_on_moderation'`.
+- Consumes: `useCheckinQuery`, `useCheckinsQuery`, `useUpdateStatusMutation`, `StatusBadge`, `formatDateTime`, `useHotelName`, `Card`, `Dialog`, `Textarea`, `Button`.
+- Produces: `CheckinInfo({checkin: CheckinWithDocumentsOut})`; `StatusActions({checkin, onDecided, ref})` — панель «Решение по заселению» с инлайн-комментарием, рендерит `null`, если `checkin.status !== 'checkin_on_moderation'`. `onDecided(): void` вызывается после успешной смены статуса. Через `ref` (React 19, обычный проп) отдаёт `StatusActionsHandle = {accept(): void; reject(): void}` для кнопок из просмотра документа (Task 8): `accept()` открывает подтверждение принятия; `reject()` прокручивает к панели, ставит фокус в поле причины и, если оно заполнено, открывает подтверждение отклонения.
+- Produces: `REJECT_REASONS: readonly string[]` в `rejectReasons.ts`, ровно как в спеке: «Фото размытое или нечитаемое», «Документ виден не полностью», «Нет разворота с фото», «Нет страницы с регистрацией», «Данные в документе не совпадают с бронью», «Срок действия документа истёк»; `appendReason(comment: string, reason: string): string` — в пустой комментарий как есть, в непустой с новой строки, повторно ту же причину не добавляет.
+- Produces: `ConfirmDecisionDialog({open, onOpenChange, decision: 'checkin_accepted' | 'checkin_rejected', checkin, comment, isPending, onConfirm})` на `Dialog` из UI-кита: заголовок «Принять заселение?» или «Отклонить заселение?», гость, при отклонении текст причины, строка «Изменить решение потом нельзя», кнопки «Отмена» и «Подтвердить».
+- Produces: `useNextOnModeration(currentId: string): {next: CheckinOut | undefined; remaining: number; isLoading: boolean}` — `useCheckinsQuery({status: 'checkin_on_moderation', limit: 2, offset: 0})`, `next` — первый элемент с другим `booking_id`, `remaining` — `total` без текущего заезда, если он ещё в выдаче. `NextInQueue({currentId})` — блок «Дальше»: ссылка-кнопка «Следующий на проверке» на `/checkins/{next.booking_id}` и «ещё {remaining}»; при пустой очереди «На проверке больше никого нет» и ссылка «К списку».
 - Produces: место под документы: `CheckinPage` рендерит `<DocumentsSection checkin={checkin}/>` из `src/features/documents/DocumentsSection.tsx` (появится в Task 7), до этого временная заглушка внутри `CheckinPage`.
 
 - [ ] **Step 1: Написать падающие тесты**
@@ -442,18 +453,46 @@ test('shows not found for unknown id', async () => { /* route '/checkins/<random
 
 ```tsx
 // StatusActions.test.tsx
-test('accept sends accepted status with null comment and refreshes', async () => {
-	// перехват PATCH body: {status: 'checkin_accepted', comment: null}; после ответа бейдж 'Принят', панели нет
+// Во всех тестах решение уходит только после «Подтвердить» в диалоге.
+test('accept asks for confirmation and sends nothing until confirmed', async () => {
+	// клик «Принять» -> диалог 'Принять заселение?' с именем гостя и 'Изменить решение потом нельзя'; PATCH не отправлен
+	// «Отмена» -> диалог закрыт, PATCH не отправлен, панель на месте
 })
-test('accept sends typed comment', async () => { /* ввод 'Ок' -> PATCH {status: 'checkin_accepted', comment: 'Ок'} */ })
-test('reject requires a comment', async () => {
-	// клик «Отклонить» при пустом поле -> 'Укажите причину отклонения', PATCH не отправлен
-	// после ввода -> PATCH {status: 'checkin_rejected', comment: 'Фото нечитаемое'}
+test('accept sends accepted status with null comment and refreshes', async () => {
+	// «Принять» -> «Подтвердить»; перехват PATCH body: {status: 'checkin_accepted', comment: null}; после ответа бейдж 'Принят', панели нет, onDecided вызван
+})
+test('accept sends typed comment', async () => { /* ввод 'Ок' -> «Принять» -> «Подтвердить» -> PATCH {status: 'checkin_accepted', comment: 'Ок'} */ })
+test('reject requires a comment before the dialog', async () => {
+	// клик «Отклонить» при пустом поле -> 'Укажите причину отклонения', диалога нет, PATCH не отправлен
+	// после ввода -> диалог 'Отклонить заселение?' показывает текст причины -> «Подтвердить» -> PATCH {status: 'checkin_rejected', comment: 'Фото нечитаемое'}
+})
+test('reason chip fills the comment and appends to typed text', async () => {
+	// клик 'Нет страницы с регистрацией' -> поле === этот текст; повторный клик не дублирует
+	// ввод 'Проверьте' + клик 'Документ виден не полностью' -> 'Проверьте\nДокумент виден не полностью'
 })
 test('409 shows conflict message and refetches', async () => {
-	// server.use(PATCH -> 409); клик «Принять» -> текст 'Статус уже изменён другим сотрудником'; GET detail вызван повторно
+	// server.use(PATCH -> 409); «Принять» -> «Подтвердить» -> диалог закрыт, текст 'Статус уже изменён другим сотрудником'; GET detail вызван повторно
 })
 test('hidden when status is not on moderation', () => { /* accepted -> queryByRole('button', {name: 'Принять'}) null */ })
+test('ref handle: accept opens confirmation, reject focuses the comment', async () => {
+	// ref.current.accept() -> диалог 'Принять заселение?'; ref.current.reject() при пустом поле -> фокус в textarea, диалога нет
+})
+```
+
+```tsx
+// NextInQueue.test.tsx
+test('links to the next check-in on moderation, skipping the current one', async () => {
+	// MSW: на проверке [current, other], total 2 -> ссылка 'Следующий на проверке' ведёт на /checkins/{other.booking_id}, текст 'ещё 1'
+})
+test('empty queue shows a link to the list', async () => { /* на проверке [] -> 'На проверке больше никого нет', ссылка 'К списку' */ })
+```
+
+```tsx
+// CheckinPage.test.tsx, дополнительно
+test('next-in-queue block appears only after a decision made here', async () => {
+	// карточка на проверке: блока 'Дальше' нет; «Принять» -> «Подтвердить» -> блок появился
+	// карточка, открытая уже принятой: блока нет
+})
 ```
 
 - [ ] **Step 2: Убедиться, что тесты падают**
@@ -464,6 +503,10 @@ Expected: FAIL.
 - [ ] **Step 3: Реализовать**
 
 `CheckinPage`: `useParams`, `useCheckinQuery`; `isLoading` -> `Skeleton`; `ApiError 404` -> `EmptyState title="Заезд не найден"` со ссылкой «К списку»; иначе заголовок «Заезд: {guest_name}», ряд `grid gap-4 lg:grid-cols-2` (слева `Card` со `StatusBadge` и `CheckinInfo`, справа `StatusActions`), ниже на всю ширину `Card` с секцией документов. `CheckinInfo`: `dl` с «Телефон», «Почта», «Отель» (`useHotelName()`), «Номер» (`room_id ?? 'Не назначен'`), «Заезд», «Выезд», «Комментарий» (только если `status_comment`). `StatusActions`: `Card` с заголовком «Решение по заселению», `Textarea maxLength={2000}` с placeholder «Комментарий», под ним в ряд кнопки «Отклонить» (`bg-danger-soft text-danger-foreground`) и «Принять» (primary), обе `disabled` во время `isPending`; «Отклонить» при пустом `trim()` показывает под полем «Укажите причину отклонения» и не вызывает `mutate`; `comment` уходит как `trim() || null`; `mutate` с `onError`: `ApiError 409` -> сообщение «Статус уже изменён другим сотрудником» и `queryClient.invalidateQueries(checkinsKeys.detail(id))`, иначе `ErrorMessage` с `detail`.
+
+Подтверждение: кнопки панели не вызывают `mutate` напрямую, а кладут решение в состояние `pending: 'checkin_accepted' | 'checkin_rejected' | null` и открывают `ConfirmDecisionDialog`; проверка пустой причины при отклонении выполняется до открытия. `mutate` вызывается из `onConfirm`; пока `isPending`, кнопки диалога `disabled` и диалог не закрывается; после успеха и после ошибки диалог закрывается, ошибка показывается в панели. Над `Textarea` ряд кнопок-подсказок из `REJECT_REASONS` (`Button variant="outline" size="sm"`, `type="button"`), клик -> `setComment(appendReason(comment, reason))` и снимает ошибку «Укажите причину отклонения».
+
+`CheckinPage` держит `decidedHere` (`useState(false)`), выставляет его в `onDecided` и рендерит в правой колонке `NextInQueue`, когда `decidedHere` и статус уже не «На проверке». Страница рендерится с `key={bookingId}`, чтобы при переходе к следующему заезду состояние (комментарий, `decidedHere`) сбросилось. `ref` на `StatusActions` создаётся здесь же и в Task 8 передаётся в `DocumentsSection`.
 
 - [ ] **Step 4: Проверить**
 
@@ -543,12 +586,15 @@ git commit -m "feat: upload check-in documents with client and server validation
 
 **Files:**
 - Create: `src/features/documents/DocumentViewer.tsx`
-- Modify: `src/features/documents/DocumentsList.tsx`
-- Test: `src/features/documents/DocumentsList.test.tsx`
+- Modify: `src/features/documents/DocumentsList.tsx`, `src/features/documents/DocumentsSection.tsx`, `src/features/checkin/CheckinPage.tsx` (кнопки решения из просмотра), `src/api/queries.ts` (перечитывание карточки)
+- Test: `src/features/documents/DocumentsList.test.tsx`, `src/features/documents/DocumentViewer.test.tsx`
 
 **Interfaces:**
 - Consumes: `CheckinDocument` из `@/api/types` (временный тип с необязательным `url`, объявлен в Task 3), `Dialog`, `documentTypeLabel`.
-- Produces: `DocumentViewer({document: CheckinDocument, open, onOpenChange})`: `content_type` с префиксом `image/` -> `<img src={url} alt={filename}>`, `application/pdf` -> `<iframe src={url} title={filename}>`; нет `url` или `img` сработал `onError` -> текст «Просмотр недоступен» и ссылка «Открыть в новой вкладке», если `url` есть.
+- Produces: `DocumentViewer({checkin: CheckinWithDocuments, index: number | null, onIndexChange(index: number | null): void, onAccept?(): void, onReject?(): void})`; `index === null` — закрыт. Текущий документ `checkin.documents[index]`: `content_type` с префиксом `image/` -> `<img src={url} alt={filename}>`, `application/pdf` -> `<iframe src={url} title={filename}>`; нет `url` или `img` сработал `onError` -> текст «Просмотр недоступен» и ссылка «Открыть в новой вкладке», если `url` есть.
+- Produces: в просмотре для картинки кнопки «Повернуть влево», «Повернуть вправо» (шаг 90°, `transform: rotate(...)`) и «Уменьшить», «Увеличить» по шагам `ZOOM_STEPS = [1, 1.5, 2, 3]` с подписью «150 %», область документа `overflow-auto`; для PDF этих кнопок нет. Листание: кнопки «Предыдущий документ», «Следующий документ» и клавиши `ArrowLeft` / `ArrowRight`, счётчик «{index + 1} из {documents.length}», на краях кнопки `disabled`. Поворот и масштаб хранятся по индексу документа и сбрасываются при смене индекса, но не при перечитывании карточки (у документа нет `id`, а `url` после перечитывания новый, поэтому ключ — индекс).
+- Produces: боковая панель просмотра «Данные брони»: гость, телефон, заезд, выезд (`formatDateTime`), тип документа (`documentTypeLabel`), имя файла; номер брони добавится вместе с `booking_number`. Если переданы `onAccept` и `onReject`, под данными кнопки «Отклонить» и «Принять»: обе закрывают просмотр (`onIndexChange(null)`) и вызывают колбэк. `CheckinPage` передаёт их только в статусе «На проверке» как `statusActionsRef.current?.accept()` и `.reject()` (Task 6), так что подтверждение и проверка причины остаются в одном месте.
+- Produces: `DETAIL_REFRESH_MS = 10 * 60_000` в `src/api/queries.ts`; `useCheckinQuery` получает `refetchInterval: DETAIL_REFRESH_MS`, потому что ссылка на файл живёт 15 минут.
 - Produces: в `DocumentsList` плитка стала кнопкой с `aria-label="Открыть {filename}"`: для `image/*` с `url` внутри миниатюра `<img loading="lazy" className="aspect-[4/3] w-full object-cover">`, для PDF иконка `FileText`; без `url` или при `onError` миниатюры — заглушка «Просмотр недоступен», плитка без `url` `disabled`.
 
 - [ ] **Step 1: Написать падающие тесты**
@@ -565,6 +611,35 @@ test('document without url has disabled tile', async () => { /* плитка dis
 test('broken image shows unavailable message', async () => { /* fireEvent.error(img в диалоге) -> 'Просмотр недоступен' */ })
 ```
 
+```tsx
+// DocumentViewer.test.tsx  (фикстура с тремя документами: jpeg, png, pdf)
+test('shows booking data next to the document', async () => { /* в диалоге имя гостя, телефон, даты, тип и имя файла текущего документа */ })
+test('arrows and keys move between documents', async () => {
+	// открыт индекс 0: '1 из 3', «Предыдущий документ» disabled; «Следующий документ» -> onIndexChange(1); keyboard '{ArrowRight}' -> onIndexChange(index + 1); на последнем «Следующий документ» disabled
+})
+test('rotate and zoom change the image and reset on another document', async () => {
+	// «Повернуть вправо» -> img style transform содержит rotate(90deg); «Увеличить» -> подпись '150 %'
+	// rerender с index 1 -> rotate(0deg), '100 %'
+})
+test('rotation survives a refetch with new urls', async () => {
+	// «Повернуть вправо», rerender с тем же index и checkin, где у документов другие url -> rotate(90deg) остался, img src новый
+})
+test('pdf has no rotate and zoom controls', async () => { /* index 2 -> iframe, кнопок «Повернуть вправо» и «Увеличить» нет */ })
+test('decision buttons close the viewer and call back', async () => {
+	// с onAccept/onReject: клик «Принять» -> onIndexChange(null) и onAccept вызваны; то же для «Отклонить»
+	// без них кнопок «Принять» и «Отклонить» в диалоге нет
+})
+```
+
+```tsx
+// src/features/checkin/CheckinPage.test.tsx, дополнительно
+test('accept from the viewer goes through confirmation', async () => {
+	// карточка на проверке: открыть документ, «Принять» в просмотре -> просмотр закрыт, открыт диалог 'Принять заселение?', PATCH ещё не отправлен
+})
+test('reject from the viewer focuses the reason field', async () => { /* «Отклонить» в просмотре -> просмотр закрыт, фокус в поле комментария */ })
+test('details are refetched every 10 minutes', async () => { /* fake timers: advanceTimersByTimeAsync(DETAIL_REFRESH_MS) -> GET detail вызван второй раз */ })
+```
+
 - [ ] **Step 2: Убедиться, что тесты падают**
 
 Run: `npm test`
@@ -572,7 +647,7 @@ Expected: FAIL.
 
 - [ ] **Step 3: Реализовать `DocumentViewer`, превью в `DocumentsList`**
 
-Диалог на всю ширину `max-w-4xl`, тело `min-h-[60vh]`; `img` с `className="max-h-[75vh] mx-auto object-contain"`; `iframe` с `className="w-full h-[75vh]"`.
+Диалог почти во весь экран: `max-w-[min(96vw,1400px)] h-[92vh]`, внутри `grid lg:grid-cols-[1fr_300px]`, на узком экране панель данных под документом. Область документа `overflow-auto bg-muted`; при масштабе 100 % `img` вписан (`max-h-full max-w-full object-contain`), при большем ширина `img` равна `zoom * 100%` области и появляется прокрутка; поворот через `style={{transform: `rotate(${angle}deg)`}}`. Панель инструментов над документом: листание и счётчик слева, поворот и масштаб справа, все кнопки `Button variant="ghost" size="icon"` с `aria-label` и `Tooltip`. Клавиши `ArrowLeft` / `ArrowRight` через `onKeyDown` на содержимом диалога, не глобальным слушателем. `iframe` с `className="h-full w-full"`. Индекс открытого документа хранит `DocumentsSection` (`useState<number | null>(null)`), плитка в `DocumentsList` вызывает `onOpen(index)`; `DocumentsSection` получает от `CheckinPage` необязательные `onAccept` и `onReject` и передаёт их в просмотр.
 
 - [ ] **Step 4: Проверить**
 
@@ -591,32 +666,58 @@ git commit -m "feat: document viewer"
 ### Task 9: Docker, CI, README
 
 **Files:**
-- Create: `Dockerfile`, `nginx.conf`, `.dockerignore`, `.github/workflows/ci.yml`
-- Modify: `README.md`
+- Create: `Dockerfile`, `nginx/default.conf.template`, `nginx/security-headers.conf`, `nginx/40-write-config.sh`, `public/config.js`, `.dockerignore`, `.github/workflows/ci.yml`
+- Modify: `README.md`, `index.html` (подключить `/config.js`), `src/config/env.ts`, `src/config/env.test.ts`, `.env.example`, `vite.config.ts` (значение `VITE_LOGTO_API_RESOURCE` в `test.env` без `/api`)
 
 **Interfaces:**
 - Consumes: `npm run build`, переменные из `.env.example`.
-- Produces: образ, раздающий `dist/` на порту 80 с fallback на `index.html`; CI на push и PR: `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
+- Produces: один образ на все окружения, раздающий `dist/` на порту 80 с fallback на `index.html`; настройки приходят при старте контейнера из переменных окружения `VITE_API_BASE_URL`, `VITE_LOGTO_ENDPOINT`, `VITE_LOGTO_APP_ID`, `VITE_LOGTO_API_RESOURCE` и `FILES_ORIGIN` (origin хранилища файлов для CSP). CI на push и PR: `npm ci`, `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
+- Produces: `parseEnv(buildEnv, runtimeEnv = {})` в `src/config/env.ts`: непустая строка из `runtimeEnv` важнее значения из `buildEnv`, проверки те же; `env = parseEnv(import.meta.env, window.__ENV__)`. `window.__ENV__` объявлен в `src/vite-env.d.ts` как `Partial<Record<keyof Env, string>> | undefined`.
 
-- [ ] **Step 1: `Dockerfile` и `nginx.conf`**
+- [ ] **Step 1: Настройки при старте, а не при сборке**
 
-Стадия build на `node:22-alpine`: `COPY package*.json`, `npm ci`, `COPY . .`, `ARG` и `ENV` для четырёх `VITE_*`, `npm run build`. Стадия run на `nginx:1.27-alpine`: `COPY nginx.conf /etc/nginx/conf.d/default.conf`, `COPY --from=build /app/dist /usr/share/nginx/html`. `nginx.conf`: `listen 80`, `root /usr/share/nginx/html`, `location / { try_files $uri /index.html; }`, `location /assets/ { expires 1y; add_header Cache-Control "public, immutable"; }`, `gzip on` для `text/css application/javascript application/json`. `.dockerignore`: `node_modules`, `dist`, `.env*`, `docs`.
+Сначала тесты в `env.test.ts`: значение из `runtimeEnv` перекрывает `buildEnv`; пустая строка и отсутствующий ключ в `runtimeEnv` не перекрывают; без обоих значений ошибка называет переменную. Затем реализация. `public/config.js`: одна строка `window.__ENV__ = {}` (заглушка для dev и для `vite preview`). `index.html`: `<script src="/config.js"></script>` перед модулем приложения (обычный скрипт, не `type="module"`, чтобы выполнился раньше). `.env.example` и `test.env` в `vite.config.ts`: `VITE_LOGTO_API_RESOURCE` без `/api` — `https://contactless.wf-hotels.ru` и `https://api.test`, в комментарии `.env.example` сказать, что это имя API resource из Logto, а не адрес запроса, и что на стейдже оно `https://stg-contactless.wf-hotels.ru`.
 
-- [ ] **Step 2: Проверить образ**
+- [ ] **Step 2: `Dockerfile` и nginx**
 
-Run: `docker build --build-arg VITE_API_BASE_URL=https://contactless.wf-hotels.ru --build-arg VITE_LOGTO_ENDPOINT=https://oauth.wf-hotels.ru --build-arg VITE_LOGTO_APP_ID=app --build-arg VITE_LOGTO_API_RESOURCE=https://contactless.wf-hotels.ru/api -t contactless-check-in-front . && docker run --rm -d -p 8089:80 --name ccf contactless-check-in-front && curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8089/checkins/abc; docker rm -f ccf`
-Expected: сборка успешна, curl печатает `200` (fallback на index.html).
+Стадия build на `node:22-alpine`: `COPY package*.json`, `npm ci`, `COPY . .`, `npm run build` без `ARG` и `ENV` для `VITE_*` (в сборке значений нет, `env.ts` возьмёт их из `config.js`). Стадия run на `nginx:1.27-alpine`: `COPY nginx/default.conf.template /etc/nginx/templates/`, `COPY nginx/security-headers.conf /etc/nginx/snippets/`, `COPY --chmod=755 nginx/40-write-config.sh /docker-entrypoint.d/`, `COPY --from=build /app/dist /usr/share/nginx/html`, `ENV NGINX_ENVSUBST_FILTER="^(VITE_|FILES_ORIGIN)"` (в шаблон подставляются только наши переменные; `$uri` и `$csp` остаются переменными nginx).
 
-- [ ] **Step 3: CI и README**
+`nginx/40-write-config.sh` (`#!/bin/sh`, `set -eu`): проверяет, что четыре `VITE_*` и `FILES_ORIGIN` заданы и не содержат кавычек и пробелов, иначе печатает имя переменной и выходит с кодом 1 (контейнер не стартует с неполными настройками); пишет `/usr/share/nginx/html/config.js` вида `window.__ENV__ = {"VITE_API_BASE_URL":"...", ...}`.
 
-`.github/workflows/ci.yml`: `actions/checkout@v4`, `actions/setup-node@v4` с `node-version: 22` и `cache: npm`, шаги `npm ci`, `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`. `README.md`: назначение, запуск (`cp .env.example .env.local`, `npm i`, `npm run dev`), команды, настройка Logto (создать SPA-приложение, redirect URI `http://localhost:3001/callback` и прод, post sign-out URI, API resource с индикатором `https://contactless.wf-hotels.ru/api`), раздел «Зависимости от бэкенда» со ссылкой на спеку.
+`nginx/security-headers.conf` (обычный файл, без переменных окружения): три строки `add_header ... always` — `X-Content-Type-Options "nosniff"`, `Referrer-Policy "no-referrer"`, `Content-Security-Policy $csp`. Сама политика собирается в `default.conf.template` на уровне `server`, потому что в ней адреса из окружения: `set $csp "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: ${FILES_ORIGIN}; frame-src ${FILES_ORIGIN}; connect-src 'self' ${VITE_API_BASE_URL} ${VITE_LOGTO_ENDPOINT}; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'";`.
 
-- [ ] **Step 4: Проверить**
+`nginx/default.conf.template`: `listen 80`, `root /usr/share/nginx/html`, `gzip on` для `text/css application/javascript application/json image/svg+xml`. Три `location`, в каждом `include /etc/nginx/snippets/security-headers.conf;` (в nginx `add_header` внутри `location` отменяет заголовки уровня `server`, поэтому без `include` в каждом блоке заголовки безопасности пропадут): `location /assets/` — `Cache-Control "public, max-age=31536000, immutable"`; `location = /config.js` и `location = /index.html` — `Cache-Control "no-store"`; `location /` — `try_files $uri /index.html;`. `.dockerignore`: `node_modules`, `dist`, `.env*`, `docs`.
+
+- [ ] **Step 3: Проверить образ**
+
+Run:
+
+```bash
+docker build -t contactless-check-in-front .
+docker run --rm -d -p 8089:80 --name ccf \
+  -e VITE_API_BASE_URL=https://stg-contactless.wf-hotels.ru -e VITE_LOGTO_ENDPOINT=https://oauth.wf-hotels.ru \
+  -e VITE_LOGTO_APP_ID=app -e VITE_LOGTO_API_RESOURCE=https://stg-contactless.wf-hotels.ru \
+  -e FILES_ORIGIN=https://files.example contactless-check-in-front
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8089/checkins/abc
+curl -s http://localhost:8089/config.js
+curl -sI http://localhost:8089/checkins/abc | grep -iE 'cache-control|content-security-policy|x-content-type|referrer'
+curl -sI http://localhost:8089/config.js | grep -i cache-control
+docker rm -f ccf
+docker run --rm contactless-check-in-front; echo "exit $?"
+```
+
+Expected: сборка успешна; первый curl печатает `200` (fallback на `index.html`); `config.js` содержит переданные адреса стейджа; у страницы `Cache-Control: no-store`, CSP с адресами API, Logto и `https://files.example`, `nosniff`, `no-referrer`; у `config.js` `no-store`; запуск без переменных завершается с ненулевым кодом и именем недостающей переменной. Дополнительно открыть `http://localhost:8089` в браузере с настоящими значениями из `.env.local`: вход проходит, в консоли нет нарушений CSP (redirect на Logto — это навигация, `connect-src` должен пропускать запросы к `/oidc/token` и к API).
+
+- [ ] **Step 4: CI и README**
+
+`.github/workflows/ci.yml`: `actions/checkout@v4`, `actions/setup-node@v4` с `node-version: 22` и `cache: npm`, шаги `npm ci`, `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`. `README.md`: назначение, запуск (`cp .env.example .env.local`, `npm i`, `npm run dev`), команды, настройка Logto (создать SPA-приложение, redirect URI `http://localhost:3001/callback` и прод, post sign-out URI; API resource: индикатор — это имя ресурса, а не адрес запроса, он должен совпадать с Logto символ в символ, на стейдже `https://stg-contactless.wf-hotels.ru`, для прода ресурс нужно завести и тот же индикатор задать бэкенду в `LOGTO_API_RESOURCE`), запуск образа с переменными окружения (таблица из пяти переменных, один образ на стейдж и прод), раздел «Зависимости от бэкенда» со ссылками на спеку и `docs/backend-proposals.md`.
+
+- [ ] **Step 5: Проверить**
 
 Run: `npm run lint && npm run typecheck && npm test && npm run build`
 Expected: всё PASS.
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 6: Commit**
 
 ```bash
 git add -A
