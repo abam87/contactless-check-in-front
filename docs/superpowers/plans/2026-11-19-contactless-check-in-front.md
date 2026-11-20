@@ -327,6 +327,15 @@ Expected: FAIL, модули не найдены.
 
 `RequireAuth`: `useLogto()`; `isLoading` -> `<Spinner role="status"/>`; `!isAuthenticated` -> `useEffect(() => signIn(origin + '/callback'))`, возвращает `null`; иначе `<Outlet/>`. `CallbackPage`: `useHandleSignInCallback(() => navigate('/checkins', {replace: true}))`, при `error` показывает `ErrorMessage` с текстом ошибки и ссылкой «Войти ещё раз». `Providers`: снаружи `LogtoProvider config={logtoConfig}`, внутри `TooltipProvider` (его требует `Tooltip` из shadcn) и компонент `QueryProvider`, который создаёт `QueryClient` один раз через `useState` с `QueryCache({onError})` и `MutationCache({onError})`: если `error instanceof ApiError && error.status === 401` -> `signIn(origin + '/callback')`; `defaultOptions.queries = {retry: 1, staleTime: 30_000}`. `router`: `createBrowserRouter([{path: '/callback', element: <CallbackPage/>}, {element: <RequireAuth/>, children: [{element: <AppShell/>, children: [{index: true, element: <Navigate to="/checkins" replace/>}, {path: 'checkins', element: <CheckinsPage/>}, {path: 'checkins/:bookingId', element: <CheckinPage/>}]}]}, {path: '*', element: <EmptyState title="Страница не найдена"/>}])`. `AppShell`: имя из `fetchUserInfo()` (`name ?? username ?? email`), кнопка «Выйти» -> `signOut(window.location.origin)`. Заглушки страниц возвращают заголовок.
 
+Уточнения по итогам реализации:
+- `src/auth/session.ts`: путь до входа запоминается в `sessionStorage` (`auth:returnTo`) и после `/callback` открывается он, а не всегда `/checkins`; принимаются только пути внутри сайта.
+- Защита от петли входа: 401 отправляет на повторный вход один раз (`auth:reauth`), следующий 401 до первого успешного ответа только показывает ошибку. Нужна, пока бэкенд не проверяет JWT от Logto: иначе Logto с живой сессией сразу возвращает обратно, API снова отвечает 401, и так по кругу.
+- `getAccessToken` из хука Logto не бросает, а возвращает `undefined`: запрос уходит без токена, бэкенд отвечает 401, дальше та же обработка.
+- Имя в шапке из `getIdTokenClaims()`, а не `fetchUserInfo()`: те же поля без запроса к Logto.
+- Повторы: 4xx не повторяются, сеть и 5xx — один раз. Мутация статуса кладёт ответ в кэш карточки и инвалидирует списки; загрузка документа инвалидирует и список, потому что может сменить статус.
+- 404-страница внутри `RequireAuth` и `AppShell`, со ссылкой «К списку заездов».
+- `@logto/react` мокается глобально в `setup.ts` (`vi.mock` во вспомогательном модуле ненадёжен), `mockLogto()` задаёт значения. Тесты также на `CallbackPage` и `AppShell`.
+
 - [ ] **Step 4: Проверить**
 
 Run: `npm test && npm run typecheck && npm run build`
