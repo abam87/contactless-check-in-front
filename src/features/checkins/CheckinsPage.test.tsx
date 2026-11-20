@@ -36,6 +36,9 @@ function renderPage(route = '/checkins') {
 }
 
 const location = () => screen.getByTestId('location').textContent
+const tab = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) })
+/** Запрос счётчика вкладки: тот же список, но с `limit=1`. */
+const isCountRequest = (request: Request) => new URL(request.url).searchParams.get('limit') === '1'
 const rowOf = async (guest: string) => (await screen.findByText(guest)).closest('tr')!
 
 afterEach(() => {
@@ -47,8 +50,8 @@ test('renders rows from api with hotel name, dates and status label', async () =
   const row = within(await rowOf(onModeration.guest_name))
   expect(row.getByText('+79991234567')).toBeInTheDocument()
   expect(await row.findByText('Винтерфелл Арбат')).toBeInTheDocument()
-  expect(row.getByText('21.11.2026 14:00')).toBeInTheDocument()
-  expect(row.getByText('23.11.2026 12:00')).toBeInTheDocument()
+  expect(await rowOf(onModeration.guest_name)).toHaveTextContent('21.11.2026 14:00')
+  expect(await rowOf(onModeration.guest_name)).toHaveTextContent('23.11.2026 12:00')
   expect(row.getByText('На проверке')).toBeInTheDocument()
 })
 
@@ -79,7 +82,7 @@ test('without the hotels directory rows show ids and the hotel filter becomes an
   expect(row.getByText('1')).toBeInTheDocument()
   expect(screen.queryByRole('combobox', { name: 'Отель' })).not.toBeInTheDocument()
   expect(await screen.findByRole('searchbox', { name: 'ID отеля' })).toBeInTheDocument()
-  expect(screen.getByRole('combobox', { name: 'Статус' })).toBeInTheDocument()
+  expect(tab('На проверке')).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('hotel id and phone are applied together by one submit', async () => {
@@ -105,17 +108,76 @@ test('changing status filter updates url and request', async () => {
   const user = userEvent.setup()
   renderPage()
   await rowOf(onModeration.guest_name)
-  await user.selectOptions(screen.getByRole('combobox', { name: 'Статус' }), 'Принят')
+  await user.click(tab('Принят'))
   expect(await screen.findByText(accepted.guest_name)).toBeInTheDocument()
   await waitFor(() => expect(screen.queryByText(onModeration.guest_name)).not.toBeInTheDocument())
   expect(location()).toBe('/checkins?status=checkin_accepted')
+  expect(tab('Принят')).toHaveAttribute('aria-pressed', 'true')
+  expect(tab('На проверке')).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('tabs show how many check-ins are in each status', async () => {
+  renderPage()
+  await waitFor(() => expect(tab('Все')).toHaveTextContent('Все5'))
+  expect(tab('На проверке')).toHaveTextContent('На проверке2')
+  expect(tab('Ждём документы')).toHaveTextContent('Ждём документы1')
+  expect(tab('Принят')).toHaveTextContent('Принят1')
+  expect(tab('Отклонён')).toHaveTextContent('Отклонён1')
+})
+
+test('a counter does not blink when its tab is opened', async () => {
+  const user = userEvent.setup()
+  renderPage()
+  await waitFor(() => expect(tab('Принят')).toHaveTextContent('Принят1'))
+  await user.click(tab('Принят'))
+  // Таблица новой вкладки ещё грузится, но число уже известно из запроса счётчика.
+  expect(tab('Принят')).toHaveTextContent('Принят1')
+  expect(await screen.findByText(accepted.guest_name)).toBeInTheDocument()
+  expect(tab('На проверке')).toHaveTextContent('На проверке2')
+})
+
+test('tab counters follow the hotel filter', async () => {
+  renderPage('/checkins?hotel=77')
+  await waitFor(() => expect(tab('Все')).toHaveTextContent('Все1'))
+  expect(tab('Принят')).toHaveTextContent('Принят1')
+  expect(tab('На проверке')).toHaveTextContent('На проверке0')
+  // Пустая вкладка приглушена, но не та, что открыта.
+  expect(tab('Ждём документы')).toHaveTextContent('Ждём документы0')
+  expect(tab('Ждём документы')).toHaveClass('text-muted-foreground')
+  expect(tab('На проверке')).not.toHaveClass('text-muted-foreground')
+  expect(tab('Принят')).not.toHaveClass('text-muted-foreground')
+})
+
+test('"all" is the first tab, "on moderation" stays the default', async () => {
+  renderPage()
+  const tabs = within(screen.getByRole('group', { name: 'Статус' })).getAllByRole('button')
+  expect(tabs.map((button) => button.textContent?.replace(/\d+$/, ''))).toEqual([
+    'Все',
+    'На проверке',
+    'Ждём документы',
+    'Принят',
+    'Отклонён',
+  ])
+  expect(tab('На проверке')).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('the open tab takes its counter from the table request, not a second one', async () => {
+  const counted: (string | null)[] = []
+  server.events.on('request:start', ({ request }) => {
+    if (isCountRequest(request)) counted.push(new URL(request.url).searchParams.get('status'))
+  })
+  renderPage()
+  await waitFor(() => expect(tab('Все')).toHaveTextContent('Все5'))
+  expect(counted).not.toContain('checkin_on_moderation')
+  expect(counted).toHaveLength(4)
+  server.events.removeAllListeners()
 })
 
 test('"all" shows every status', async () => {
   const user = userEvent.setup()
   renderPage()
   await rowOf(onModeration.guest_name)
-  await user.selectOptions(screen.getByRole('combobox', { name: 'Статус' }), 'Все')
+  await user.click(tab('Все'))
   expect(await screen.findByText(docsWaiting.guest_name)).toBeInTheDocument()
   expect(screen.getByText('1–5 из 5')).toBeInTheDocument()
 })
@@ -214,7 +276,8 @@ test('list refreshes itself every minute without skeleton', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   let calls = 0
   server.use(
-    http.get(`${API}/checkins`, () => {
+    http.get(`${API}/checkins`, ({ request }) => {
+      if (isCountRequest(request)) return HttpResponse.json(page([]))
       calls += 1
       return HttpResponse.json(
         page(calls === 1 ? [onModeration] : [onModeration, onModerationLater]),
@@ -236,7 +299,8 @@ test('failed background refresh keeps the table and says so', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   let calls = 0
   server.use(
-    http.get(`${API}/checkins`, () => {
+    http.get(`${API}/checkins`, ({ request }) => {
+      if (isCountRequest(request)) return HttpResponse.json(page([]))
       calls += 1
       return calls === 1
         ? HttpResponse.json(page([onModeration]))

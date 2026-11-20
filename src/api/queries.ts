@@ -1,7 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import type { CheckinsFilters, UploadDocumentInput } from './checkins'
-import type { CheckinStatusUpdateIn } from './types'
+import type { CheckinStatus, CheckinStatusUpdateIn } from './types'
 import { useApi } from './useApi'
 
 export const checkinsKeys = {
@@ -23,6 +23,55 @@ export function useCheckinsQuery(filters: CheckinsFilters) {
     queryFn: () => api.list(filters),
     placeholderData: (previous) => previous,
     refetchInterval: LIST_REFRESH_MS,
+  })
+}
+
+export type StatusCounts = Partial<Record<CheckinStatus | 'all', number>>
+
+const COUNTED: (CheckinStatus | 'all')[] = [
+  'checkin_on_moderation',
+  'docs_waiting',
+  'checkin_accepted',
+  'checkin_rejected',
+  'all',
+]
+
+/**
+ * Сколько заездов в каждом статусе при текущих отеле и телефоне. Отдельной ручки нет, поэтому это
+ * запросы списка с `limit: 1`, из которых берётся только `total`. Статус, открытый в таблице
+ * (`open`), не запрашивается: его `total` приходит с основным запросом и передаётся в `openTotal`.
+ */
+export function useStatusCounts(
+  filters: Pick<CheckinsFilters, 'hotelId' | 'guestPhone'>,
+  open: CheckinStatus | 'all',
+  openTotal: number | undefined,
+): StatusCounts {
+  const api = useApi()
+  const { hotelId, guestPhone } = filters
+  return useQueries({
+    queries: COUNTED.map((key) => {
+      const countFilters: CheckinsFilters = {
+        hotelId,
+        guestPhone,
+        status: key === 'all' ? undefined : key,
+        limit: 1,
+        offset: 0,
+      }
+      return {
+        queryKey: checkinsKeys.list(countFilters),
+        queryFn: () => api.list(countFilters),
+        enabled: key !== open,
+        refetchInterval: LIST_REFRESH_MS,
+      }
+    }),
+    combine: (results) =>
+      Object.fromEntries(
+        // Пока таблица новой вкладки грузится, показываем её прежний счётчик из кэша, а не пустоту.
+        COUNTED.map((key, index) => [
+          key,
+          (key === open ? openTotal : undefined) ?? results[index].data?.total,
+        ]),
+      ) as StatusCounts,
   })
 }
 

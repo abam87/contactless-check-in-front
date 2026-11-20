@@ -16,6 +16,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Текст для любого 401: бэкенд отвечает по-английски, а причина для пользователя одна. */
+export const SESSION_EXPIRED = 'Сессия истекла, войдите снова'
+
 export type GetToken = () => Promise<string | null | undefined>
 
 export type Query = Record<string, string | number | undefined>
@@ -82,7 +85,7 @@ export function createApiClient({
         token = await getToken()
       } catch {
         // Сессия Logto истекла или отозвана: та же обработка, что у 401 от API, — повторный вход.
-        throw new ApiError(401, 'Сессия истекла, войдите снова')
+        throw new ApiError(401, SESSION_EXPIRED)
       }
       if (token) headers.set('Authorization', `Bearer ${token}`)
 
@@ -103,6 +106,7 @@ export function createApiClient({
         // Нет сети, CORS, DNS: fetch не различает их и бросает TypeError.
         throw new ApiError(0, 'Нет связи с сервером')
       }
+      if (response.status === 401) throw new ApiError(401, SESSION_EXPIRED)
       if (!response.ok) throw new ApiError(response.status, await readDetail(response))
       if (response.status === 204) return undefined as T
       return (await response.json()) as T

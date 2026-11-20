@@ -17,15 +17,10 @@ export function Pagination({ total, page, pageSize, onChange }: PaginationProps)
         {from}–{to} из {total}
       </p>
       <div className="flex gap-2">
-        <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onChange(page - 1)}>
+        <Button variant="outline" disabled={page <= 1} onClick={() => onChange(page - 1)}>
           Назад
         </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={to >= total}
-          onClick={() => onChange(page + 1)}
-        >
+        <Button variant="outline" disabled={to >= total} onClick={() => onChange(page + 1)}>
           Вперёд
         </Button>
       </div>

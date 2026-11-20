@@ -1,10 +1,11 @@
 import { ApiError } from '@/api/client'
-import { useCheckinsQuery } from '@/api/queries'
+import { useCheckinsQuery, useStatusCounts } from '@/api/queries'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorMessage } from '@/components/common/ErrorMessage'
 import { Pagination } from '@/components/common/Pagination'
 import { CheckinFilters } from './CheckinFilters'
 import { CheckinsTable } from './CheckinsTable'
+import { StatusTabs } from './StatusTabs'
 import { PAGE_SIZE, useCheckinsFilters } from './useCheckinsFilters'
 
 function errorText(error: unknown) {
@@ -12,12 +13,23 @@ function errorText(error: unknown) {
 }
 
 export function CheckinsPage() {
-  const { filters, page, setFilters, setPage } = useCheckinsFilters()
+  const { filters, page, setFilter, setFilters, setPage } = useCheckinsFilters()
   const { data, error, isPlaceholderData } = useCheckinsQuery(filters)
+  // Счётчик открытой вкладки берём из уже загруженной таблицы, остальные считаются отдельными запросами.
+  const counts = useStatusCounts(
+    filters,
+    filters.status ?? 'all',
+    isPlaceholderData ? undefined : data?.total,
+  )
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-semibold">Заезды</h1>
+    <div className="flex flex-col gap-5">
+      <h1 className="text-2xl font-semibold">Заезды</h1>
+      <StatusTabs
+        value={filters.status}
+        counts={counts}
+        onChange={(status) => setFilter('status', status)}
+      />
       <CheckinFilters filters={filters} onChange={setFilters} />
 
       {error && !data && <ErrorMessage>{errorText(error)}</ErrorMessage>}

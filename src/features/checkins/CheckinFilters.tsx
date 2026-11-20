@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
-import { STATUS_OPTIONS } from './statuses'
 import type { FilterName } from './useCheckinsFilters'
 
 interface CheckinFiltersProps {
@@ -13,7 +12,7 @@ interface CheckinFiltersProps {
   onChange: (patch: Partial<Record<FilterName, string>>) => void
 }
 
-/** Все три фильтра, которые умеет `GET /checkins`: статус, отель, телефон. */
+/** Отель и телефон. Третий фильтр API, статус, вынесен во вкладки (`StatusTabs`). */
 export function CheckinFilters({ filters, onChange }: CheckinFiltersProps) {
   const { data: hotels, isPending: hotelsPending } = useHotelsQuery()
   const hotelId = filters.hotelId ?? ''
@@ -34,21 +33,6 @@ export function CheckinFilters({ filters, onChange }: CheckinFiltersProps) {
 
   return (
     <div className="flex flex-wrap items-end gap-4">
-      <div className="grid gap-1.5">
-        <Label htmlFor="filter-status">Статус</Label>
-        <NativeSelect
-          id="filter-status"
-          value={filters.status ?? ''}
-          onChange={(event) => onChange({ status: event.target.value })}
-        >
-          {STATUS_OPTIONS.map((option) => (
-            <NativeSelectOption key={option.value} value={option.value}>
-              {option.label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </div>
-
       {hasDirectory && (
         <div className="grid gap-1.5">
           <Label htmlFor="filter-hotel">Отель</Label>
@@ -87,7 +71,7 @@ export function CheckinFilters({ filters, onChange }: CheckinFiltersProps) {
               autoComplete="off"
               defaultValue={hotelId}
               placeholder="Например, 12"
-              className="w-36"
+              className="w-40"
             />
           </div>
         )}
@@ -101,12 +85,10 @@ export function CheckinFilters({ filters, onChange }: CheckinFiltersProps) {
             autoComplete="off"
             defaultValue={phone}
             placeholder="+79991234567"
-            className="w-48"
+            className="w-52"
           />
         </div>
-        <Button type="submit" variant="outline">
-          Найти
-        </Button>
+        <Button type="submit">Найти</Button>
       </form>
     </div>
   )

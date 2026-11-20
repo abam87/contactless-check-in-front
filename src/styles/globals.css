@@ -2,42 +2,49 @@
 @import '@fontsource-variable/inter';
 
 /*
- * Тема кабинета паспортистки: нейтральная тёплая база (stone), один приглушённый акцент
- * и бледные статусные пары. Только светлая тема. Значения описаны в спеке, раздел «Визуальный стиль».
+ * Тема кабинета паспортистки: холодная нейтральная база, один синий акцент, залитая синим шапка
+ * и мягкие статусные пары. Крупный текст (16 px) и высокие элементы управления: за экраном сидят весь день.
+ * Только светлая тема. Значения описаны в спеке, раздел «Визуальный стиль».
  */
 :root {
   --radius: 0.5rem;
 
-  --background: #f7f7f5;
-  --foreground: #1c1917;
+  --background: #f4f6f8;
+  --foreground: #252a31;
   --card: #ffffff;
-  --card-foreground: #1c1917;
+  --card-foreground: #252a31;
   --popover: #ffffff;
-  --popover-foreground: #1c1917;
+  --popover-foreground: #252a31;
 
-  --primary: #4f6d8a;
+  --primary: #3d6c9e;
   --primary-foreground: #ffffff;
-  --secondary: #f0efed;
-  --secondary-foreground: #1c1917;
-  --muted: #f0efed;
-  --muted-foreground: #78716c;
-  --accent: #eef2f6;
-  --accent-foreground: #2f4a63;
+  --secondary: #e8ebef;
+  --secondary-foreground: #252a31;
+  --muted: #eff4f9;
+  --muted-foreground: #667080;
+  --accent: #e2ecf6;
+  --accent-foreground: #254f7c;
+  --accent-border: #9dbbd9;
   --destructive: #b4534b;
 
-  --border: #e7e5e4;
-  --input: #e7e5e4;
-  --ring: #4f6d8a;
+  --border: #dfe3e8;
+  --input: #c8cfd8;
+  --ring: #3d6c9e;
 
-  /* Статусы: бледный фон и тёмный текст того же тона */
-  --neutral-soft: #efeeec;
-  --neutral-foreground: #57534e;
-  --warning-soft: #f6eedd;
-  --warning-foreground: #7a5a1e;
-  --success-soft: #e6f0e8;
-  --success-foreground: #3d6b4a;
-  --danger-soft: #f6e5e3;
-  --danger-foreground: #8f3b34;
+  /* Шапка: чуть темнее акцента, чтобы белый текст читался */
+  --header: #34608f;
+  --header-foreground: #ffffff;
+  --header-muted: #d3e0ee;
+
+  /* Статусы: мягкий фон и тёмный текст того же тона */
+  --neutral-soft: #e8ebef;
+  --neutral-foreground: #4c5562;
+  --warning-soft: #f5e9c8;
+  --warning-foreground: #6e5416;
+  --success-soft: #dcefe1;
+  --success-foreground: #2f6344;
+  --danger-soft: #f6dfdb;
+  --danger-foreground: #8a3a33;
 }
 
 @theme inline {
@@ -66,6 +73,10 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-accent-border: var(--accent-border);
+  --color-header: var(--header);
+  --color-header-foreground: var(--header-foreground);
+  --color-header-muted: var(--header-muted);
 
   --color-neutral-soft: var(--neutral-soft);
   --color-neutral-foreground: var(--neutral-foreground);
@@ -84,6 +95,6 @@
 
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    font-size: 14px;
+    font-size: 16px;
   }
 }

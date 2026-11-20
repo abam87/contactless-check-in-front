@@ -26,7 +26,7 @@ test('sends no authorization header without a token', async () => {
   await expect(anonymous.request('/ping')).resolves.toEqual({ auth: null })
 })
 
-test('throws ApiError with detail string on 401', async () => {
+test('401 gets one russian message instead of the backend text', async () => {
   server.use(
     http.get(`${API}/ping`, () =>
       HttpResponse.json({ detail: 'Invalid authentication credentials' }, { status: 401 }),
@@ -35,7 +35,20 @@ test('throws ApiError with detail string on 401', async () => {
   await expect(client.request('/ping')).rejects.toMatchObject({
     name: 'ApiError',
     status: 401,
-    detail: 'Invalid authentication credentials',
+    detail: 'Сессия истекла, войдите снова',
+  })
+})
+
+test('throws ApiError with detail string from FastAPI', async () => {
+  server.use(
+    http.get(`${API}/ping`, () =>
+      HttpResponse.json({ detail: 'Check-in not found' }, { status: 404 }),
+    ),
+  )
+  await expect(client.request('/ping')).rejects.toMatchObject({
+    name: 'ApiError',
+    status: 404,
+    detail: 'Check-in not found',
   })
 })
 
