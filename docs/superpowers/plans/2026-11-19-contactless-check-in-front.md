@@ -29,11 +29,22 @@
 - Истёкший или отозванный токен: API отвечает 401, пользователь должен уйти на вход в Logto, а не увидеть пустой экран. Тест в Task 4.
 - Два сотрудника модерируют один заезд: второй получает 409 и видит «Статус уже изменён другим сотрудником», карточка перечитывается. Тест в Task 6.
 - Файл больше 10 МБ или не PDF/JPEG/PNG: понятное сообщение и до отправки, и при 413/415 от сервера. Тест в Task 7.
-- `room_id: null`, `hotel_id`, которого нет в `/hotels`, и недоступная ручка `/hotels`: показываем «Не назначен» и сырой id, фильтр по отелю скрыт, список работает. Тесты в Task 5 и Task 6.
+- `room_id: null`, `hotel_id`, которого нет в `/hotels`, и недоступная ручка `/hotels`: показываем «Не назначен» и сырой id, фильтр по отелю становится полем «ID отеля», список работает. Тесты в Task 5 и Task 6.
 - У документа ещё нет `url` (бэкенд не обновлён) или картинка по ссылке не загрузилась: «Просмотр недоступен», остальная карточка работает. Тест в Task 8.
 - Решение необратимо (бэкенд меняет статус только из «На проверке»): ни «Принять», ни «Отклонить» не отправляют запрос без подтверждения, в том числе из просмотра документа. Тесты в Task 6 и Task 8.
 - Ссылка на файл живёт 15 минут: карточка перечитывается каждые 10 минут, поворот и масштаб в просмотре при этом не сбрасываются. Тест в Task 8.
 - Один образ на стейдж и прод: настройки приходят из `config.js` при старте контейнера, `index.html` и `config.js` не кэшируются. Проверка в Task 9.
+
+## Порядок выполнения
+
+Номера задач не меняются (на них ссылаются коммиты `Task: N` и журнал), меняется очередь. Задачи 1–5 сделаны.
+Дальше: **Task 5.1 (CI) -> Task 6 -> Task 7 -> Task 9 -> Task 8**.
+
+- CI вынесен из Task 9 вперёд: до него проверки запускались только локально.
+- Task 8 (просмотр документа) идёт последней: бэкенд отдаёт у документа `s3_key` без `url` (спека,
+  «Зависимости от бэкенда», пункт 2), и вживую просмотр не проверить. Если `url` появится на стейдже раньше,
+  Task 8 возвращается на своё место перед Task 9. Писать её на одних моках, не дожидаясь `url`, — только по
+  решению пользователя.
 
 ---
 
@@ -49,20 +60,20 @@
 - Produces: `parseEnv(raw: Record<string, unknown>): Env` и `env: Env` в `src/config/env.ts`, где `Env = {VITE_API_BASE_URL: string; VITE_LOGTO_ENDPOINT: string; VITE_LOGTO_APP_ID: string; VITE_LOGTO_API_RESOURCE: string}`.
 - Produces: alias `@/*` -> `src/*`, vitest с jsdom и `src/test/setup.ts`, скрипты `test`, `test:watch`, `typecheck`, `api:types`.
 
-- [ ] **Step 1: Установить зависимости**
+- [x] **Step 1: Установить зависимости**
 
 ```bash
 npm i react-router-dom@^7 @tanstack/react-query@^5 @logto/react@^4 radix-ui@^1 class-variance-authority clsx tailwind-merge@^3 lucide-react date-fns@^4 @fontsource-variable/inter@^5
 npm i -D tailwindcss@^4 @tailwindcss/vite@^4 vitest@^5 jsdom @testing-library/react @testing-library/dom @testing-library/user-event @testing-library/jest-dom msw@^2 openapi-typescript@^7 @types/node@^22
 ```
 
-- [ ] **Step 2: Настроить `vite.config.ts`, tsconfig и скрипты**
+- [x] **Step 2: Настроить `vite.config.ts`, tsconfig и скрипты**
 
 `vite.config.ts`: плагины `react()`, `tailwindcss()`; `server: {port: 3001, strictPort: true}` (этот origin уже разрешён в CORS бэкенда); `resolve.alias['@'] = path.resolve(__dirname, 'src')`; блок `test: {environment: 'jsdom', globals: true, setupFiles: ['src/test/setup.ts'], env: {VITE_API_BASE_URL: 'https://api.test', ...}}` (без `env` модуль `env.ts` падает при импорте в тестах) (импортировать `defineConfig` из `vitest/config`). В `tsconfig.app.json` добавить `"baseUrl": "."`, `"paths": {"@/*": ["src/*"]}`, `"types": ["vitest/globals", "@testing-library/jest-dom"]`. Скрипты: `"test": "vitest run"`, `"test:watch": "vitest"`, `"typecheck": "tsc -p tsconfig.app.json --noEmit"`, `"api:types": "openapi-typescript https://contactless.wf-hotels.ru/api/v1/openapi.json -o src/api/schema.d.ts"`.
 
 `src/test/setup.ts`: `import '@testing-library/jest-dom/vitest'` и `afterEach(cleanup)`. MSW-сервер добавится в Task 3.
 
-- [ ] **Step 3: Написать падающие тесты env**
+- [x] **Step 3: Написать падающие тесты env**
 
 ```ts
 // src/config/env.test.ts
@@ -76,25 +87,25 @@ test('throws when VITE_LOGTO_APP_ID is missing', () => {
 })
 ```
 
-- [ ] **Step 4: Убедиться, что тесты падают**
+- [x] **Step 4: Убедиться, что тесты падают**
 
 Run: `npm test`
 Expected: FAIL, модуль `./env` не найден.
 
-- [ ] **Step 5: Реализовать `src/config/env.ts`**
+- [x] **Step 5: Реализовать `src/config/env.ts`**
 
 `env.ts` без библиотек: каждая переменная непустая строка, три URL проверяются через `new URL`; `parseEnv` собирает все ошибки и бросает один `Error` с их списком; `export const env = parseEnv(import.meta.env)`.
 
-- [ ] **Step 6: `.env.example` и чистка шаблона**
+- [x] **Step 6: `.env.example` и чистка шаблона**
 
 `.env.example` с четырьмя переменными и комментариями, `VITE_API_BASE_URL=https://contactless.wf-hotels.ru`, `VITE_LOGTO_ENDPOINT=https://oauth.wf-hotels.ru`. Удалить `App.css`, `index.css`, svg из шаблона; в `index.html` поставить `lang="ru"`, `<title>Бесконтактное заселение</title>` и убрать ссылку на `vite.svg`; `src/App.tsx` временно возвращает `<main>Contactless check-in</main>`; в `src/main.tsx` убрать импорт `index.css`.
 
-- [ ] **Step 7: Проверить тесты, типы, сборку**
+- [x] **Step 7: Проверить тесты, типы, сборку**
 
 Run: `npm test && npm run typecheck && npm run build`
 Expected: тесты PASS, typecheck без ошибок, в `dist/` есть `index.html`.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add -A
@@ -114,7 +125,7 @@ git commit -m "chore: tooling, tailwind, vitest, env config"
 - Produces: shadcn-компоненты `Button`, `Badge`, `Card`, `Dialog`, `Input`, `Label`, `NativeSelect`, `Skeleton`, `Spinner`, `Table`, `Textarea`, `Tooltip`; `Badge` с дополнительными вариантами `neutral | warning | success | danger`; `Link` (`href` + атрибуты `<a>`, `variant: 'default' | 'muted'`); `cn()`.
 - Produces: токены темы shadcn (`background`, `foreground`, `card`, `primary`, `muted`, `muted-foreground`, `border`, `ring`, `destructive`) и статусные `warning`, `success`, `danger` с парами `*-soft` (фон) / `*-foreground` (текст).
 
-- [ ] **Step 1: Сгенерировать компоненты**
+- [x] **Step 1: Сгенерировать компоненты**
 
 Сначала создать `src/styles/globals.css` с одной строкой `@import "tailwindcss";` и импортировать его в `main.tsx`: без этого `shadcn init` не найдёт Tailwind.
 
@@ -128,7 +139,7 @@ npx shadcn@latest add button badge card dialog input label native-select skeleto
 
 `components.json`: style `new-york`, `tsx: true`, `cssVariables: true`, `css: src/styles/globals.css`, алиасы `@/components`, `@/lib/utils`. Сгенерированный код компонентов не править, кроме `badge.tsx` (Step 4).
 
-- [ ] **Step 2: Написать падающие тесты**
+- [x] **Step 2: Написать падающие тесты**
 
 ```tsx
 // src/components/ui/button.test.tsx
@@ -165,12 +176,12 @@ test('warning variant uses soft status tokens', () => {
 })
 ```
 
-- [ ] **Step 3: Убедиться, что тесты падают**
+- [x] **Step 3: Убедиться, что тесты падают**
 
 Run: `npm test`
 Expected: FAIL, `./link` не найден, у `Badge` нет варианта `warning`.
 
-- [ ] **Step 4: Тема, `link.tsx`, варианты `Badge`**
+- [x] **Step 4: Тема, `link.tsx`, варианты `Badge`**
 
 `globals.css` (после `init` переписать блок `:root`, тёмную тему `.dark` удалить): `@import "tailwindcss"; @import "@fontsource-variable/inter";`. Значения:
 - `--background: #f7f7f5`, `--card: #ffffff`, `--popover: #ffffff`, `--foreground: #1c1917`, `--muted: #f0efed`, `--muted-foreground: #78716c`, `--border: #e7e5e4`, `--input: #e7e5e4`;
@@ -186,12 +197,12 @@ Expected: FAIL, `./link` не найден, у `Badge` нет варианта `
 
 `link.tsx`: `cva` с вариантами `default: 'text-primary hover:underline underline-offset-4'` и `muted: 'text-muted-foreground hover:text-foreground'`; `href`, начинающийся с `/`, рендерит `react-router-dom` `Link` с `to={href}`, иначе `<a>`.
 
-- [ ] **Step 5: Проверить**
+- [x] **Step 5: Проверить**
 
 Run: `npm test && npm run typecheck && npm run build`
 Expected: PASS, в `dist/assets` есть css со строками `--color-warning-soft` и `Inter Variable`.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add -A
@@ -213,16 +224,16 @@ git commit -m "feat: shadcn ui kit with calm custom theme"
 - Produces в `checkins.ts`: `interface CheckinsFilters {hotelId?: string; guestPhone?: string; status?: CheckinStatus; limit?: number; offset?: number}`; `checkinsApi(client: ApiClient)` с методами `list(filters): Promise<CheckinPageOut>`, `get(bookingId: string): Promise<CheckinWithDocumentsOut>`, `updateStatus(bookingId: string, body: CheckinStatusUpdateIn): Promise<CheckinWithDocumentsOut>`, `uploadDocument(bookingId: string, input: {documentType: string; file: File}): Promise<CheckinDocumentOut>`, `listHotels(): Promise<Hotel[]>` (`GET /hotels`); `type CheckinsApi = ReturnType<typeof checkinsApi>`.
 - Produces в тестах: `server` MSW с `handlers`, `fixtures.checkins: CheckinWithDocumentsOut[]` по одному заезду на статус, `fixtures.page(items)`.
 
-- [ ] **Step 1: Сгенерировать схему**
+- [x] **Step 1: Сгенерировать схему**
 
 Run: `npm run api:types`
 Expected: появился `src/api/schema.d.ts` с `CheckinStatus`, четырьмя путями `/api/v1/contactless_checkin/checkins...` и `healthcheck`. Если сеть недоступна, скопировать `openapi.json` локально и сгенерировать из файла, результат тот же.
 
-- [ ] **Step 2: Поднять MSW в тестах**
+- [x] **Step 2: Поднять MSW в тестах**
 
 `src/test/msw/server.ts`: `setupServer(...handlers)`. В `setup.ts`: `beforeAll(() => server.listen({onUnhandledRequest: 'error'}))`, `afterEach(() => server.resetHandlers())`, `afterAll(() => server.close())`. Базовый URL в тестах `https://api.test`. Фикстуры: `booking_id` валидные uuid, `hotel_id: '1'`, у одного заезда `room_id: null`, у `checkin_rejected` заполнен `status_comment`, у `checkin_on_moderation` два документа (`image/jpeg` и `application/pdf`). Хендлеры: GET list (фильтрует фикстуры по query), GET detail (404 для неизвестного id), PATCH status (409, если статус не `checkin_on_moderation`), POST documents (возвращает `CheckinDocumentOut`), GET hotels (`[{id: '1', name: 'Винтерфелл Арбат'}]`). У документов фикстуры `url: 'https://files.test/<filename>'`, у одного документа `url` нет (проверка «Просмотр недоступен»).
 
-- [ ] **Step 3: Написать падающие тесты клиента**
+- [x] **Step 3: Написать падающие тесты клиента**
 
 ```ts
 // src/api/client.test.ts
@@ -257,23 +268,23 @@ test('updateStatus returns ApiError 409 for already moderated', async () => {
 })
 ```
 
-- [ ] **Step 4: Убедиться, что тесты падают**
+- [x] **Step 4: Убедиться, что тесты падают**
 
 Run: `npm test`
 Expected: FAIL, модули `./client`, `./checkins` не найдены.
 
 Тесты API запускать в среде node (`// @vitest-environment node` в начале файла): jsdom подменяет `File` и `FormData`, и multipart через `fetch` из Node теряет имя файла.
 
-- [ ] **Step 5: Реализовать `client.ts` и `checkins.ts`**
+- [x] **Step 5: Реализовать `client.ts` и `checkins.ts`**
 
 `client.ts`: константа `API_PREFIX = '/api/v1/contactless_checkin'`; URL собирается `new URL(baseUrl + API_PREFIX + path)`, query через `searchParams.set` для значений `!== undefined`; заголовок `Authorization: Bearer <token>` если токен есть; тело-объект (не `FormData`) сериализуется в JSON с `Content-Type: application/json`; при `!response.ok` читается JSON, `detail` строка или `detail[0].msg`, иначе `response.statusText`, бросается `ApiError`; статус 204 возвращает `undefined as T`. `checkins.ts`: `list` подставляет `limit` по умолчанию 50 и `offset` 0; `uploadDocument` формирует `FormData` с полями `document_type` и `file`.
 
-- [ ] **Step 6: Проверить**
+- [x] **Step 6: Проверить**
 
 Run: `npm test && npm run typecheck`
 Expected: PASS.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add -A
@@ -297,7 +308,7 @@ git commit -m "feat: typed api client over openapi schema with msw tests"
 - Produces: `RequireAuth` (рендерит `<Outlet/>`), `CallbackPage`, `AppShell` (шапка «Бесконтактное заселение», имя пользователя, «Выйти», `<Outlet/>` в `main.mx-auto.max-w-6xl.p-4`), `Providers({children})`, `router`.
 - Produces в тестах: `mockLogto(overrides: Partial<ReturnType<typeof useLogto>>)` через `vi.mock('@logto/react')`; `renderWithProviders(ui, {route?: string})` с `MemoryRouter` и свежим `QueryClient` без retry.
 
-- [ ] **Step 1: Написать падающие тесты**
+- [x] **Step 1: Написать падающие тесты**
 
 ```tsx
 // src/auth/RequireAuth.test.tsx
@@ -321,12 +332,12 @@ test('401 from api triggers sign in again', async () => {
 })
 ```
 
-- [ ] **Step 2: Убедиться, что тесты падают**
+- [x] **Step 2: Убедиться, что тесты падают**
 
 Run: `npm test`
 Expected: FAIL, модули не найдены.
 
-- [ ] **Step 3: Реализовать auth, providers, router**
+- [x] **Step 3: Реализовать auth, providers, router**
 
 `RequireAuth`: `useLogto()`; `isLoading` -> `<Spinner role="status"/>`; `!isAuthenticated` -> `useEffect(() => signIn(origin + '/callback'))`, возвращает `null`; иначе `<Outlet/>`. `CallbackPage`: `useHandleSignInCallback(() => navigate('/checkins', {replace: true}))`, при `error` показывает `ErrorMessage` с текстом ошибки и ссылкой «Войти ещё раз». `Providers`: снаружи `LogtoProvider config={logtoConfig}`, внутри `TooltipProvider` (его требует `Tooltip` из shadcn) и компонент `QueryProvider`, который создаёт `QueryClient` один раз через `useState` с `QueryCache({onError})` и `MutationCache({onError})`: если `error instanceof ApiError && error.status === 401` -> `signIn(origin + '/callback')`; `defaultOptions.queries = {retry: 1, staleTime: 30_000}`. `router`: `createBrowserRouter([{path: '/callback', element: <CallbackPage/>}, {element: <RequireAuth/>, children: [{element: <AppShell/>, children: [{index: true, element: <Navigate to="/checkins" replace/>}, {path: 'checkins', element: <CheckinsPage/>}, {path: 'checkins/:bookingId', element: <CheckinPage/>}]}]}, {path: '*', element: <EmptyState title="Страница не найдена"/>}])`. `AppShell`: имя из `fetchUserInfo()` (`name ?? username ?? email`), кнопка «Выйти» -> `signOut(window.location.origin)`. Заглушки страниц возвращают заголовок.
 
@@ -339,12 +350,12 @@ Expected: FAIL, модули не найдены.
 - 404-страница внутри `RequireAuth` и `AppShell`, со ссылкой «К списку заездов».
 - `@logto/react` мокается глобально в `setup.ts` (`vi.mock` во вспомогательном модуле ненадёжен), `mockLogto()` задаёт значения. Тесты также на `CallbackPage` и `AppShell`.
 
-- [ ] **Step 4: Проверить**
+- [x] **Step 4: Проверить**
 
 Run: `npm test && npm run typecheck && npm run build`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add -A
@@ -367,7 +378,7 @@ git commit -m "feat: logto auth, query provider, router and app shell"
 - Produces: `formatDateTime(iso: string): string` в формате `dd.MM.yyyy HH:mm` (date-fns, локаль `ru`); `Pagination({total, page, pageSize, onChange})` с текстом `«{from}–{to} из {total}»`.
 - Produces: `LIST_REFRESH_MS = 60_000` в `src/api/queries.ts`; `useCheckinsQuery` получает `refetchInterval: LIST_REFRESH_MS` (TanStack Query сам не опрашивает скрытую вкладку, `refetchOnWindowFocus` остаётся по умолчанию).
 
-- [ ] **Step 1: Написать падающие тесты**
+- [x] **Step 1: Написать падающие тесты**
 
 ```ts
 // statuses.test.ts
@@ -403,12 +414,12 @@ test('list refreshes itself every minute without skeleton', async () => {
 })
 ```
 
-- [ ] **Step 2: Убедиться, что тесты падают**
+- [x] **Step 2: Убедиться, что тесты падают**
 
 Run: `npm test`
 Expected: FAIL.
 
-- [ ] **Step 3: Реализовать**
+- [x] **Step 3: Реализовать**
 
 `CheckinFilters`: `NativeSelect` статуса (`STATUS_OPTIONS`), `NativeSelect` отеля (пункт «Все отели» + отели из `useHotelsQuery`, по `name`; селект не рендерится, пока список не загружен или при ошибке), форма с `Input` телефона (placeholder «+79991234567, точное совпадение») и кнопкой «Найти», submit вызывает `setFilter('phone', value.trim())`. Номер брони (спека, «Список»): когда бэкенд отдаст `booking_number` и фильтр по нему, добавить второе поле «Номер брони» (`^\d+B?$` без учёта регистра, `B` приводится к заглавной, параметр URL `booking`), колонку номера и источник по суффиксу: `B` — «Ghotel», без суффикса — «Сайт» (`bookingSource(number)` в `src/lib/booking.ts` с тестом). До этого только телефон. `CheckinsTable`: `Table` из UI-кита, колонки «Гость», «Телефон», «Отель», «Заезд», «Выезд», «Статус»; `isLoading` -> 5 строк `Skeleton`; пустой список -> `EmptyState title="Заездов не найдено"`; строка `onClick -> navigate(`/checkins/${booking_id}`)`, `className="cursor-pointer hover:bg-muted"`. `CheckinsPage`: заголовок «Заезды», фильтры, таблица, `Pagination`, ошибка запроса -> `ErrorMessage` с `error.detail`. Автообновление: скелетон только при `isLoading` (первая загрузка и смена фильтра без данных), при фоновом `isFetching` таблица остаётся на месте; ошибка фонового обновления при уже показанных данных не заменяет таблицу, а выводится строкой над ней.
 
@@ -437,16 +448,43 @@ Expected: FAIL.
 - Запрос страницы списка — `checkinsListOptions(api, filters)` в `src/api/queries.ts`, общий для таблицы и счётчиков (один ключ кэша, одна остановка опроса после 401). `useStatusCounts` и `StatusCounts` переехали в `src/features/checkins/useStatusCounts.ts`.
 - Размер страницы один: `PAGE_SIZE` в `src/api/checkins.ts` (он же `limit` по умолчанию), `DEFAULT_LIMIT` убран.
 
-- [ ] **Step 4: Проверить**
+- [x] **Step 4: Проверить**
 
 Run: `npm test && npm run typecheck`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add -A
 git commit -m "feat: check-ins list with filters, pagination and status badges"
+```
+
+---
+
+### Task 5.1: CI
+
+**Files:**
+- Create: `.github/workflows/ci.yml`
+
+**Interfaces:**
+- Consumes: скрипты `format:check`, `lint`, `typecheck`, `test`, `build` из `package.json`.
+- Produces: проверка на каждый push и PR. Секретов и переменных окружения workflow не требует: `env.ts` проверяет настройки при запуске приложения, а не при сборке, тесты берут значения из `test.env` в `vite.config.ts`.
+
+- [ ] **Step 1: Написать workflow**
+
+`.github/workflows/ci.yml`: `on: [push, pull_request]`; `actions/checkout@v4`, `actions/setup-node@v4` с `node-version-file: .nvmrc` и `cache: npm`; шаги `npm ci`, `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
+
+- [ ] **Step 2: Проверить**
+
+Run: `npm ci && npm run format:check && npm run lint && npm run typecheck && npm test && npm run build` в чистой копии репозитория (`git worktree` или свежий клон), чтобы поймать зависимость от локальных файлов вроде `.env.local`.
+Expected: всё PASS. После пуша пользователем — зелёный запуск в GitHub Actions; его результат дописать в журнал.
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add -A
+git commit -m "ci: run format, lint, types, tests and build on every push"
 ```
 
 ---
@@ -460,10 +498,10 @@ git commit -m "feat: check-ins list with filters, pagination and status badges"
 
 **Interfaces:**
 - Consumes: `useCheckinQuery`, `useCheckinsQuery`, `useUpdateStatusMutation`, `StatusBadge`, `formatDateTime`, `useHotelName`, `Card`, `Dialog`, `Textarea`, `Button`.
-- Produces: `CheckinInfo({checkin: CheckinWithDocumentsOut})`; `StatusActions({checkin, onDecided, ref})` — панель «Решение по заселению» с инлайн-комментарием, рендерит `null`, если `checkin.status !== 'checkin_on_moderation'`. `onDecided(): void` вызывается после успешной смены статуса. Через `ref` (React 19, обычный проп) отдаёт `StatusActionsHandle = {accept(): void; reject(): void}` для кнопок из просмотра документа (Task 8): `accept()` открывает подтверждение принятия; `reject()` прокручивает к панели, ставит фокус в поле причины и, если оно заполнено, открывает подтверждение отклонения.
+- Produces: `CheckinInfo({checkin: CheckinWithDocuments})` (тип из `@/api/types`); `StatusActions({checkin, onDecided, ref})` — панель «Решение по заселению» с инлайн-комментарием, рендерит `null`, если `checkin.status !== 'checkin_on_moderation'`. `onDecided(): void` вызывается после успешной смены статуса. Через `ref` (React 19, обычный проп) отдаёт `StatusActionsHandle = {accept(): void; reject(): void}` для кнопок из просмотра документа (Task 8): `accept()` открывает подтверждение принятия; `reject()` прокручивает к панели, ставит фокус в поле причины и, если оно заполнено, открывает подтверждение отклонения.
 - Produces: `REJECT_REASONS: readonly string[]` в `rejectReasons.ts`, ровно как в спеке: «Фото размытое или нечитаемое», «Документ виден не полностью», «Нет разворота с фото», «Нет страницы с регистрацией», «Данные в документе не совпадают с бронью», «Срок действия документа истёк»; `appendReason(comment: string, reason: string): string` — в пустой комментарий как есть, в непустой с новой строки, повторно ту же причину не добавляет.
 - Produces: `ConfirmDecisionDialog({open, onOpenChange, decision: 'checkin_accepted' | 'checkin_rejected', checkin, comment, isPending, onConfirm})` на `Dialog` из UI-кита: заголовок «Принять заселение?» или «Отклонить заселение?», гость, при отклонении текст причины, строка «Изменить решение потом нельзя», кнопки «Отмена» и «Подтвердить».
-- Produces: `useNextOnModeration(currentId: string): {next: CheckinOut | undefined; remaining: number; isLoading: boolean}` — `useCheckinsQuery({status: 'checkin_on_moderation', limit: 2, offset: 0})`, `next` — первый элемент с другим `booking_id`, `remaining` — `total` без текущего заезда, если он ещё в выдаче. `NextInQueue({currentId})` — блок «Дальше»: ссылка-кнопка «Следующий на проверке» на `/checkins/{next.booking_id}` и «ещё {remaining}»; при пустой очереди «На проверке больше никого нет» и ссылка «К списку».
+- Produces: `useNextOnModeration(currentId: string): {next: CheckinOut | undefined; remaining: number; isLoading: boolean}`. `next` — заезд на проверке с **ближайшей датой заезда** (наименьший `check_in`, при равенстве меньший `booking_id`), кроме текущего: первым проверяют того, кто приедет раньше, в том числе уже просроченных. Бэкенд отдаёт список от дальнего заезда к ближнему (`check_in.desc()`, `docs/backend-proposals.md`, пункт 3.1), поэтому «первый элемент выдачи» — это самый дальний гость, брать его нельзя. Запрос — `useCheckinsQuery({status: 'checkin_on_moderation', limit: PAGE_SIZE, offset: 0})`: это тот же ключ, что у первой страницы списка без фильтров, после списка он приходит из кэша. Если `total > PAGE_SIZE`, ближайшие заезды лежат на последней странице: тогда второй запрос с `offset: total - PAGE_SIZE`, и `next` выбирается из него. `remaining` — `total` без текущего заезда, если он ещё на проверке. Когда бэкенд даст сортировку по возрастанию (пункт 3.1), хук упрощается до `limit: 2`. `NextInQueue({currentId})` — блок «Дальше»: ссылка-кнопка «Следующий на проверке» на `/checkins/{next.booking_id}` и «ещё {remaining}»; при пустой очереди «На проверке больше никого нет» и ссылка «К списку».
 - Produces: место под документы: `CheckinPage` рендерит `<DocumentsSection checkin={checkin}/>` из `src/features/documents/DocumentsSection.tsx` (появится в Task 7), до этого временная заглушка внутри `CheckinPage`.
 
 - [ ] **Step 1: Написать падающие тесты**
@@ -506,8 +544,12 @@ test('ref handle: accept opens confirmation, reject focuses the comment', async 
 
 ```tsx
 // NextInQueue.test.tsx
-test('links to the next check-in on moderation, skipping the current one', async () => {
-	// MSW: на проверке [current, other], total 2 -> ссылка 'Следующий на проверке' ведёт на /checkins/{other.booking_id}, текст 'ещё 1'
+test('links to the nearest arrival on moderation, skipping the current one', async () => {
+	// MSW отдаёт как бэкенд, от дальнего заезда к ближнему: [far, current, near], total 3
+	// -> ссылка 'Следующий на проверке' ведёт на /checkins/{near.booking_id}, а не на far; текст 'ещё 2'
+})
+test('with more than a page on moderation the nearest arrival comes from the last page', async () => {
+	// total = PAGE_SIZE + 1: первая страница без самого близкого заезда -> уходит запрос с offset=1, ссылка ведёт на заезд из него
 })
 test('empty queue shows a link to the list', async () => { /* на проверке [] -> 'На проверке больше никого нет', ссылка 'К списку' */ })
 ```
@@ -537,6 +579,8 @@ Expected: FAIL.
 
 Run: `npm test && npm run typecheck`
 Expected: PASS.
+
+Вживую на стейдже карточку смотреть можно, а «Принять» и «Отклонить» нажимать только после ответа бэкенда: `PATCH /checkins/{id}/status` необратим и публикует в RabbitMQ событие `checkin.status.*`. Сначала выяснить, кто слушает его на стейдже (не уйдёт ли гостю письмо или SMS), и согласовать с пользователем, на каком тестовом заезде проверять.
 
 - [ ] **Step 5: Commit**
 
@@ -688,20 +732,20 @@ git commit -m "feat: document viewer"
 
 ---
 
-### Task 9: Docker, CI, README
+### Task 9: Docker, README
 
 **Files:**
-- Create: `Dockerfile`, `nginx/default.conf.template`, `nginx/security-headers.conf`, `nginx/40-write-config.sh`, `public/config.js`, `.dockerignore`, `.github/workflows/ci.yml`
+- Create: `Dockerfile`, `nginx/default.conf.template`, `nginx/security-headers.conf`, `nginx/40-write-config.sh`, `public/config.js`, `.dockerignore`
 - Modify: `README.md`, `index.html` (подключить `/config.js`), `src/config/env.ts`, `src/config/env.test.ts`, `.env.example`, `vite.config.ts` (значение `VITE_LOGTO_API_RESOURCE` в `test.env` без `/api`)
 
 **Interfaces:**
 - Consumes: `npm run build`, переменные из `.env.example`.
-- Produces: один образ на все окружения, раздающий `dist/` на порту 80 с fallback на `index.html`; настройки приходят при старте контейнера из переменных окружения `VITE_API_BASE_URL`, `VITE_LOGTO_ENDPOINT`, `VITE_LOGTO_APP_ID`, `VITE_LOGTO_API_RESOURCE` и `FILES_ORIGIN` (origin хранилища файлов для CSP). CI на push и PR: `npm ci`, `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
+- Produces: один образ на все окружения, раздающий `dist/` на порту 80 с fallback на `index.html`; настройки приходят при старте контейнера из переменных окружения `VITE_API_BASE_URL`, `VITE_LOGTO_ENDPOINT`, `VITE_LOGTO_APP_ID`, `VITE_LOGTO_API_RESOURCE` и `FILES_ORIGIN` (origin хранилища файлов для CSP).
 - Produces: `parseEnv(buildEnv, runtimeEnv = {})` в `src/config/env.ts`: непустая строка из `runtimeEnv` важнее значения из `buildEnv`, проверки те же; `env = parseEnv(import.meta.env, window.__ENV__)`. `window.__ENV__` объявлен в `src/vite-env.d.ts` как `Partial<Record<keyof Env, string>> | undefined`.
 
 - [ ] **Step 1: Настройки при старте, а не при сборке**
 
-Сначала тесты в `env.test.ts`: значение из `runtimeEnv` перекрывает `buildEnv`; пустая строка и отсутствующий ключ в `runtimeEnv` не перекрывают; без обоих значений ошибка называет переменную. Затем реализация. `public/config.js`: одна строка `window.__ENV__ = {}` (заглушка для dev и для `vite preview`). `index.html`: `<script src="/config.js"></script>` перед модулем приложения (обычный скрипт, не `type="module"`, чтобы выполнился раньше). `.env.example` и `test.env` в `vite.config.ts`: `VITE_LOGTO_API_RESOURCE` без `/api` — `https://contactless.wf-hotels.ru` и `https://api.test`, в комментарии `.env.example` сказать, что это имя API resource из Logto, а не адрес запроса, и что на стейдже оно `https://stg-contactless.wf-hotels.ru`.
+Сначала тесты в `env.test.ts`: значение из `runtimeEnv` перекрывает `buildEnv`; пустая строка и отсутствующий ключ в `runtimeEnv` не перекрывают; без обоих значений ошибка называет переменную. Затем реализация. `public/config.js`: одна строка `window.__ENV__ = {}` (заглушка для dev и для `vite preview`). `index.html`: `<script src="/config.js"></script>` перед модулем приложения (обычный скрипт, не `type="module"`, чтобы выполнился раньше). `.env.example` и `test.env` в `vite.config.ts`: `VITE_LOGTO_API_RESOURCE` без `/api` — `https://stg-contactless.wf-hotels.ru` и `https://api.test`; `VITE_API_BASE_URL` в `.env.example` тоже адрес стейджа (ориентируемся на стейдж, для прода значения задаются переменными контейнера). В комментарии `.env.example` сказать, что это имя API resource из Logto, а не адрес запроса.
 
 - [ ] **Step 2: `Dockerfile` и nginx**
 
@@ -733,9 +777,9 @@ docker run --rm contactless-check-in-front; echo "exit $?"
 
 Expected: сборка успешна; первый curl печатает `200` (fallback на `index.html`); `config.js` содержит переданные адреса стейджа; у страницы `Cache-Control: no-store`, CSP с адресами API, Logto и `https://files.example`, `nosniff`, `no-referrer`; у `config.js` `no-store`; запуск без переменных завершается с ненулевым кодом и именем недостающей переменной. Дополнительно открыть `http://localhost:8089` в браузере с настоящими значениями из `.env.local`: вход проходит, в консоли нет нарушений CSP (redirect на Logto — это навигация, `connect-src` должен пропускать запросы к `/oidc/token` и к API).
 
-- [ ] **Step 4: CI и README**
+- [ ] **Step 4: README**
 
-`.github/workflows/ci.yml`: `actions/checkout@v4`, `actions/setup-node@v4` с `node-version: 22` и `cache: npm`, шаги `npm ci`, `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`. `README.md`: назначение, запуск (`cp .env.example .env.local`, `npm i`, `npm run dev`), команды, настройка Logto (создать SPA-приложение, redirect URI `http://localhost:3001/callback` и прод, post sign-out URI; API resource: индикатор — это имя ресурса, а не адрес запроса, он должен совпадать с Logto символ в символ, на стейдже `https://stg-contactless.wf-hotels.ru`, для прода ресурс нужно завести и тот же индикатор задать бэкенду в `LOGTO_API_RESOURCE`), запуск образа с переменными окружения (таблица из пяти переменных, один образ на стейдж и прод), раздел «Зависимости от бэкенда» со ссылками на спеку и `docs/backend-proposals.md`.
+CI уже есть (Task 5.1). `README.md`: назначение, запуск (`cp .env.example .env.local`, `npm i`, `npm run dev`), команды, настройка Logto (создать SPA-приложение, redirect URI `http://localhost:3001/callback` и прод, post sign-out URI; API resource: индикатор — это имя ресурса, а не адрес запроса, он должен совпадать с Logto символ в символ, на стейдже `https://stg-contactless.wf-hotels.ru`, для прода ресурс нужно завести и тот же индикатор задать бэкенду в `LOGTO_API_RESOURCE`), запуск образа с переменными окружения (таблица из пяти переменных, один образ на стейдж и прод), раздел «Зависимости от бэкенда» со ссылками на спеку и `docs/backend-proposals.md`.
 
 - [ ] **Step 5: Проверить**
 
@@ -746,5 +790,5 @@ Expected: всё PASS.
 
 ```bash
 git add -A
-git commit -m "chore: docker image, nginx config, ci workflow and readme"
+git commit -m "chore: docker image, nginx config and readme"
 ```
