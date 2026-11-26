@@ -1,22 +1,20 @@
-import type { StatusCounts } from '@/api/queries'
-import type { CheckinStatus } from '@/api/types'
 import { cn } from '@/lib/utils'
-import { STATUS_OPTIONS } from './statuses'
+import { STATUS_TABS, type StatusTab } from './statuses'
+import type { StatusCounts } from './useStatusCounts'
 
 interface StatusTabsProps {
-  /** `undefined` — «Все». */
-  value: CheckinStatus | undefined
+  value: StatusTab
   counts: StatusCounts
-  onChange: (status: CheckinStatus | '') => void
+  onChange: (tab: StatusTab) => void
 }
 
 /** Статусы вкладками со счётчиками: сколько ждёт проверки, видно сразу при открытии. */
 export function StatusTabs({ value, counts, onChange }: StatusTabsProps) {
   return (
     <div role="group" aria-label="Статус" className="flex flex-wrap gap-2">
-      {STATUS_OPTIONS.map((tab) => {
-        const active = (value ?? '') === tab.value
-        const count = counts[tab.value || 'all']
+      {STATUS_TABS.map((tab) => {
+        const active = value === tab.value
+        const count = counts[tab.value]
         // Пустую вкладку приглушаем, чтобы взгляд шёл к тем, где есть заезды.
         const empty = count === 0 && !active
         return (

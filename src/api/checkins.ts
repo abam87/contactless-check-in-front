@@ -8,7 +8,8 @@ import type {
   Hotel,
 } from './types'
 
-export const DEFAULT_LIMIT = 50
+/** Размер страницы списка; совпадает с умолчанием бэкенда (не больше 100). */
+export const PAGE_SIZE = 50
 
 export interface CheckinsFilters {
   hotelId?: string
@@ -28,7 +29,7 @@ const checkinPath = (bookingId: string) => `/checkins/${encodeURIComponent(booki
 
 export function checkinsApi(client: ApiClient) {
   return {
-    list({ hotelId, guestPhone, status, limit = DEFAULT_LIMIT, offset = 0 }: CheckinsFilters = {}) {
+    list({ hotelId, guestPhone, status, limit = PAGE_SIZE, offset = 0 }: CheckinsFilters = {}) {
       return client.request<CheckinPageOut>('/checkins', {
         query: { hotel_id: hotelId, guest_phone: guestPhone, status, limit, offset },
       })
@@ -55,7 +56,6 @@ export function checkinsApi(client: ApiClient) {
       })
     },
 
-    /** Если ручка не ответила, фильтр по отелю — поле «ID отеля». */
     listHotels() {
       return client.request<Hotel[]>('/hotels')
     },

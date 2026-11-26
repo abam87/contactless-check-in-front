@@ -1,4 +1,4 @@
-import { STATUS_LABELS, STATUS_OPTIONS, STATUS_VARIANTS } from './statuses'
+import { STATUS_LABELS, STATUS_TABS, STATUS_VARIANTS } from './statuses'
 
 test('labels cover all statuses', () => {
   expect(Object.keys(STATUS_LABELS).sort()).toEqual([
@@ -14,7 +14,7 @@ test('every status has a badge variant', () => {
   expect(Object.keys(STATUS_VARIANTS).sort()).toEqual(Object.keys(STATUS_LABELS).sort())
 })
 
-test('select options start with "all"', () => {
-  expect(STATUS_OPTIONS[0]).toEqual({ value: '', label: 'Все' })
-  expect(STATUS_OPTIONS).toHaveLength(5)
+test('tabs start with "all"', () => {
+  expect(STATUS_TABS[0]).toEqual({ value: 'all', label: 'Все' })
+  expect(STATUS_TABS).toHaveLength(5)
 })

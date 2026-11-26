@@ -431,6 +431,12 @@ Expected: FAIL.
 - В тестах запрос открытой вкладки отличается от запросов остальных статусов параметром `status` (`isOpenTab`).
 - `createApiClient` отдаёт любой 401 с текстом `SESSION_EXPIRED` («Сессия истекла, войдите снова»), а не с английским `detail` бэкенда. Кнопки `Pagination` обычного размера (44 px).
 
+Рефакторинг после редизайна (интерфейсы, на которые опираются следующие задачи):
+- «Все» везде обозначается вкладкой `'all'`: `StatusTab = CheckinStatus | 'all'`, порядок статусов `CHECKIN_STATUSES` и вкладки `STATUS_TABS` в `statuses.ts` (вместо `STATUS_OPTIONS` с `''`). В адресе «Все» по-прежнему пустой `status=`, в API — запрос без `status`.
+- `useCheckinsFilters(): {filters, tab, page, setTab(tab), setFilters({hotel?, phone?}), setPage}`; `setFilter` убран, статус меняется только через `setTab`.
+- Запрос страницы списка — `checkinsListOptions(api, filters)` в `src/api/queries.ts`, общий для таблицы и счётчиков (один ключ кэша, одна остановка опроса после 401). `useStatusCounts` и `StatusCounts` переехали в `src/features/checkins/useStatusCounts.ts`.
+- Размер страницы один: `PAGE_SIZE` в `src/api/checkins.ts` (он же `limit` по умолчанию), `DEFAULT_LIMIT` убран.
+
 - [ ] **Step 4: Проверить**
 
 Run: `npm test && npm run typecheck`
