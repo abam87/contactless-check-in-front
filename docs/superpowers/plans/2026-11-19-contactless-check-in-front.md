@@ -493,20 +493,21 @@ git commit -m "ci: run format, lint, types, tests and build on every push"
 
 ### Task 6: Карточка заезда и смена статуса
 
+> **Изменение 2026-11-26.** Блок «Дальше» с кнопкой «Следующий на проверке» из задачи убран по решению пользователя и перенесён в спеку, «Следующие шаги вне этой версии». Он был реализован (`NextInQueue`, `useNextOnModeration`, ближайший заезд из кэша списка) и удалён до коммита; `onDecided` у `StatusActions` убран вместе с ним. После решения паспортистка возвращается в список ссылкой «← К списку».
+
 **Files:**
-- Create: `src/features/checkin/CheckinInfo.tsx`, `src/features/checkin/StatusActions.tsx`, `src/features/checkin/ConfirmDecisionDialog.tsx`, `src/features/checkin/rejectReasons.ts`, `src/features/checkin/useNextOnModeration.ts`, `src/features/checkin/NextInQueue.tsx`
+- Create: `src/features/checkin/CheckinInfo.tsx`, `src/features/checkin/StatusActions.tsx`, `src/features/checkin/ConfirmDecisionDialog.tsx`, `src/features/checkin/rejectReasons.ts`
 - Modify: `src/features/checkin/CheckinPage.tsx`
-- Test: `src/features/checkin/CheckinPage.test.tsx`, `src/features/checkin/StatusActions.test.tsx`, `src/features/checkin/NextInQueue.test.tsx`
+- Test: `src/features/checkin/CheckinPage.test.tsx`, `src/features/checkin/StatusActions.test.tsx`, `src/features/checkin/rejectReasons.test.ts`
 
 **Interfaces:**
-- Consumes: `useCheckinQuery`, `useCheckinsQuery`, `useUpdateStatusMutation`, `StatusBadge`, `formatDateTime`, `useHotelName`, `Card`, `Dialog`, `Textarea`, `Button`.
-- Produces: `CheckinInfo({checkin: CheckinWithDocuments})` (тип из `@/api/types`); `StatusActions({checkin, onDecided, ref})` — панель «Решение по заселению» с инлайн-комментарием, рендерит `null`, если `checkin.status !== 'checkin_on_moderation'`. `onDecided(): void` вызывается после успешной смены статуса. Через `ref` (React 19, обычный проп) отдаёт `StatusActionsHandle = {accept(): void; reject(): void}` для кнопок из просмотра документа (Task 8): `accept()` открывает подтверждение принятия; `reject()` прокручивает к панели, ставит фокус в поле причины и, если оно заполнено, открывает подтверждение отклонения.
+- Consumes: `useCheckinQuery`, `useUpdateStatusMutation`, `StatusBadge`, `formatDateTime`, `useHotelName`, `Card`, `Dialog`, `Textarea`, `Button`.
+- Produces: `CheckinInfo({checkin: CheckinWithDocuments})` (тип из `@/api/types`); `StatusActions({checkin, ref})` — панель «Решение по заселению» с инлайн-комментарием, рендерит `null`, если `checkin.status !== 'checkin_on_moderation'`. Через `ref` (React 19, обычный проп) отдаёт `StatusActionsHandle = {accept(): void; reject(): void}` для кнопок из просмотра документа (Task 8): `accept()` открывает подтверждение принятия; `reject()` прокручивает к панели, ставит фокус в поле причины и, если оно заполнено, открывает подтверждение отклонения.
 - Produces: `REJECT_REASONS: readonly string[]` в `rejectReasons.ts`, ровно как в спеке: «Фото размытое или нечитаемое», «Документ виден не полностью», «Нет разворота с фото», «Нет страницы с регистрацией», «Данные в документе не совпадают с бронью», «Срок действия документа истёк»; `appendReason(comment: string, reason: string): string` — в пустой комментарий как есть, в непустой с новой строки, повторно ту же причину не добавляет.
 - Produces: `ConfirmDecisionDialog({open, onOpenChange, decision: 'checkin_accepted' | 'checkin_rejected', checkin, comment, isPending, onConfirm})` на `Dialog` из UI-кита: заголовок «Принять заселение?» или «Отклонить заселение?», гость, при отклонении текст причины, строка «Изменить решение потом нельзя», кнопки «Отмена» и «Подтвердить».
-- Produces: `useNextOnModeration(currentId: string): {next: CheckinOut | undefined; remaining: number; isLoading: boolean}`. `next` — заезд на проверке с **ближайшей датой заезда** (наименьший `check_in`, при равенстве меньший `booking_id`), кроме текущего: первым проверяют того, кто приедет раньше, в том числе уже просроченных. Бэкенд отдаёт список от дальнего заезда к ближнему (`check_in.desc()`, `docs/backend-proposals.md`, пункт 3.1), поэтому «первый элемент выдачи» — это самый дальний гость, брать его нельзя. Запрос — `useCheckinsQuery({status: 'checkin_on_moderation', limit: PAGE_SIZE, offset: 0})`: это тот же ключ, что у первой страницы списка без фильтров, после списка он приходит из кэша. Если `total > PAGE_SIZE`, ближайшие заезды лежат на последней странице: тогда второй запрос с `offset: total - PAGE_SIZE`, и `next` выбирается из него. `remaining` — `total` без текущего заезда, если он ещё на проверке. Когда бэкенд даст сортировку по возрастанию (пункт 3.1), хук упрощается до `limit: 2`. `NextInQueue({currentId})` — блок «Дальше»: ссылка-кнопка «Следующий на проверке» на `/checkins/{next.booking_id}` и «ещё {remaining}»; при пустой очереди «На проверке больше никого нет» и ссылка «К списку».
 - Produces: место под документы: `CheckinPage` рендерит `<DocumentsSection checkin={checkin}/>` из `src/features/documents/DocumentsSection.tsx` (появится в Task 7), до этого временная заглушка внутри `CheckinPage`.
 
-- [ ] **Step 1: Написать падающие тесты**
+- [x] **Step 1: Написать падающие тесты**
 
 ```tsx
 // CheckinPage.test.tsx
@@ -524,7 +525,7 @@ test('accept asks for confirmation and sends nothing until confirmed', async () 
 	// «Отмена» -> диалог закрыт, PATCH не отправлен, панель на месте
 })
 test('accept sends accepted status with null comment and refreshes', async () => {
-	// «Принять» -> «Подтвердить»; перехват PATCH body: {status: 'checkin_accepted', comment: null}; после ответа бейдж 'Принят', панели нет, onDecided вызван
+	// «Принять» -> «Подтвердить»; перехват PATCH body: {status: 'checkin_accepted', comment: null}; после ответа бейдж 'Принят', панели нет
 })
 test('accept sends typed comment', async () => { /* ввод 'Ок' -> «Принять» -> «Подтвердить» -> PATCH {status: 'checkin_accepted', comment: 'Ок'} */ })
 test('reject requires a comment before the dialog', async () => {
@@ -544,40 +545,29 @@ test('ref handle: accept opens confirmation, reject focuses the comment', async 
 })
 ```
 
-```tsx
-// NextInQueue.test.tsx
-test('links to the nearest arrival on moderation, skipping the current one', async () => {
-	// MSW отдаёт как бэкенд, от дальнего заезда к ближнему: [far, current, near], total 3
-	// -> ссылка 'Следующий на проверке' ведёт на /checkins/{near.booking_id}, а не на far; текст 'ещё 2'
-})
-test('with more than a page on moderation the nearest arrival comes from the last page', async () => {
-	// total = PAGE_SIZE + 1: первая страница без самого близкого заезда -> уходит запрос с offset=1, ссылка ведёт на заезд из него
-})
-test('empty queue shows a link to the list', async () => { /* на проверке [] -> 'На проверке больше никого нет', ссылка 'К списку' */ })
-```
-
-```tsx
-// CheckinPage.test.tsx, дополнительно
-test('next-in-queue block appears only after a decision made here', async () => {
-	// карточка на проверке: блока 'Дальше' нет; «Принять» -> «Подтвердить» -> блок появился
-	// карточка, открытая уже принятой: блока нет
-})
-```
-
-- [ ] **Step 2: Убедиться, что тесты падают**
+- [x] **Step 2: Убедиться, что тесты падают**
 
 Run: `npm test`
 Expected: FAIL.
 
-- [ ] **Step 3: Реализовать**
+- [x] **Step 3: Реализовать**
 
 `CheckinPage`: `useParams`, `useCheckinQuery`; `isLoading` -> `Skeleton`; `ApiError 404` -> `EmptyState title="Заезд не найден"` со ссылкой «К списку»; иначе заголовок «Заезд: {guest_name}», ряд `grid gap-4 lg:grid-cols-2` (слева `Card` со `StatusBadge` и `CheckinInfo`, справа `StatusActions`), ниже на всю ширину `Card` с секцией документов. `CheckinInfo`: `dl` с «Телефон», «Почта», «Отель» (`useHotelName()`), «Номер» (`room_id ?? 'Не назначен'`), «Заезд», «Выезд», «Комментарий» (только если `status_comment`). `StatusActions`: `Card` с заголовком «Решение по заселению», `Textarea maxLength={2000}` с placeholder «Комментарий», под ним в ряд кнопки «Отклонить» (`bg-danger-soft text-danger-foreground`) и «Принять» (primary), обе `disabled` во время `isPending`; «Отклонить» при пустом `trim()` показывает под полем «Укажите причину отклонения» и не вызывает `mutate`; `comment` уходит как `trim() || null`; `mutate` с `onError`: `ApiError 409` -> сообщение «Статус уже изменён другим сотрудником» и `queryClient.invalidateQueries(checkinsKeys.detail(id))`, иначе `ErrorMessage` с `detail`.
 
 Подтверждение: кнопки панели не вызывают `mutate` напрямую, а кладут решение в состояние `pending: 'checkin_accepted' | 'checkin_rejected' | null` и открывают `ConfirmDecisionDialog`; проверка пустой причины при отклонении выполняется до открытия. `mutate` вызывается из `onConfirm`; пока `isPending`, кнопки диалога `disabled` и диалог не закрывается; после успеха и после ошибки диалог закрывается, ошибка показывается в панели. Над `Textarea` ряд кнопок-подсказок из `REJECT_REASONS` (`Button variant="outline" size="sm"`, `type="button"`), клик -> `setComment(appendReason(comment, reason))` и снимает ошибку «Укажите причину отклонения».
 
-`CheckinPage` держит `decidedHere` (`useState(false)`), выставляет его в `onDecided` и рендерит в правой колонке `NextInQueue`, когда `decidedHere` и статус уже не «На проверке». Страница рендерится с `key={bookingId}`, чтобы при переходе к следующему заезду состояние (комментарий, `decidedHere`) сбросилось. `ref` на `StatusActions` создаётся здесь же и в Task 8 передаётся в `DocumentsSection`.
+Страница рендерится с `key={bookingId}`, чтобы при переходе на другой заезд комментарий сбросился. `ref` на `StatusActions` создаётся здесь же и в Task 8 передаётся в `DocumentsSection`.
 
-- [ ] **Step 4: Проверить**
+Уточнения по итогам реализации:
+- После 409 карточка перечитывается, статус становится чужим и панель исчезает. Сообщение «Статус уже изменён другим сотрудником» при этом остаётся на экране: `StatusActions` в чужом статусе рендерит `null` только без конфликта, иначе `ErrorMessage`. Иначе сообщение мелькнуло бы и пропало.
+- «Заезд не найден» показывается и на 404, и на 422 (в адресе не UUID). Остальные ошибки загрузки — `ErrorMessage` с текстом бэкенда и ссылкой «К списку».
+- Над заголовком ссылка «← К списку»: после решения к очереди возвращаются по ней.
+- Заглушка документов до Task 7 — `DocumentsPlaceholder` внутри `CheckinPage`: `Card role="region"` с заголовком «Документы», счётчиком и именами файлов или «Документов пока нет».
+- `ConfirmDecisionDialog` показывает комментарий при обоих решениях, если он не пустой: при отклонении с подписью «Причина», при принятии — «Комментарий». Комментарий уходит с любым решением, и причина, выбранная до того, как паспортистка передумала отклонять, иначе ушла бы с принятием незаметно.
+- `ConfirmDecisionDialog` без крестика (`showCloseButton={false}`): у кнопки из UI-кита английская подпись, а «Отмена» уже есть.
+- Тесты сверх плана: `rejectReasons.test.ts`; в `StatusActions.test.tsx` — ошибка не 409 оставляет панель, комментарий в подтверждении принятия; в `CheckinPage.test.tsx` — 422, ошибка загрузки, карточка после решения, заглушка документов.
+
+- [x] **Step 4: Проверить**
 
 Run: `npm test && npm run typecheck`
 Expected: PASS.
