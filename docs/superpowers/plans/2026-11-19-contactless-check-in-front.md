@@ -471,11 +471,13 @@ git commit -m "feat: check-ins list with filters, pagination and status badges"
 - Consumes: скрипты `format:check`, `lint`, `typecheck`, `test`, `build` из `package.json`.
 - Produces: проверка на каждый push и PR. Секретов и переменных окружения workflow не требует: `env.ts` проверяет настройки при запуске приложения, а не при сборке, тесты берут значения из `test.env` в `vite.config.ts`.
 
-- [ ] **Step 1: Написать workflow**
+- [x] **Step 1: Написать workflow**
 
 `.github/workflows/ci.yml`: `on: [push, pull_request]`; `actions/checkout@v4`, `actions/setup-node@v4` с `node-version-file: .nvmrc` и `cache: npm`; шаги `npm ci`, `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
 
-- [ ] **Step 2: Проверить**
+Уточнения по итогам реализации: добавлены `concurrency` (новый пуш в ветку отменяет ещё идущую проверку прошлого) и `timeout-minutes: 10`.
+
+- [x] **Step 2: Проверить**
 
 Run: `npm ci && npm run format:check && npm run lint && npm run typecheck && npm test && npm run build` в чистой копии репозитория (`git worktree` или свежий клон), чтобы поймать зависимость от локальных файлов вроде `.env.local`.
 Expected: всё PASS. После пуша пользователем — зелёный запуск в GitHub Actions; его результат дописать в журнал.
