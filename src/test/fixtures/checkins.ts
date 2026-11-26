@@ -102,7 +102,7 @@ export const rejected: CheckinWithDocuments = {
   documents: [],
 }
 
-export const hotels: Hotel[] = [{ id: '1', name: 'Винтерфелл Арбат' }]
+export const hotels: Hotel[] = [{ hotel_id: '1', name: 'Винтерфелл Арбат' }]
 
 /** В списке бэкенд отдаёт заезды без документов. */
 function toListItem(checkin: CheckinWithDocuments): CheckinOut {

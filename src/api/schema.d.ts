@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/contactless_checkin/hotels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Hotels */
+        get: operations["get_hotels_api_v1_contactless_checkin_hotels_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/contactless_checkin/healthcheck": {
         parameters: {
             query?: never;
@@ -81,6 +98,26 @@ export interface paths {
         };
         /** Healthcheck */
         get: operations["healthcheck_api_v1_contactless_checkin_healthcheck_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ping
+         * @description Демо-эндпоинт проверки Logto access_token (пилот авторизации)
+         */
+        get: operations["ping_api_v1_ping_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -213,6 +250,13 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HotelOut */
+        HotelOut: {
+            /** Hotel Id */
+            hotel_id: string;
+            /** Name */
+            name: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -368,7 +412,49 @@ export interface operations {
             };
         };
     };
+    get_hotels_api_v1_contactless_checkin_hotels_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HotelOut"][];
+                };
+            };
+        };
+    };
     healthcheck_api_v1_contactless_checkin_healthcheck_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    ping_api_v1_ping_get: {
         parameters: {
             query?: never;
             header?: never;

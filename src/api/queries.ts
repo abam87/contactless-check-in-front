@@ -109,7 +109,7 @@ export function useUploadDocumentMutation(bookingId: string) {
   })
 }
 
-/** Справочник почти не меняется: грузим раз за сессию; без ручки на бэкенде не повторяем запрос. */
+/** Справочник почти не меняется: грузим раз за сессию; при ошибке не повторяем, фильтр переходит на поле «ID отеля». */
 export function useHotelsQuery() {
   const api = useApi()
   return useQuery({
@@ -123,5 +123,8 @@ export function useHotelsQuery() {
 /** Название отеля по id; пока справочник не загружен или отеля в нём нет — сам id. */
 export function useHotelName(): (id: string) => string {
   const { data } = useHotelsQuery()
-  return useCallback((id: string) => data?.find((hotel) => hotel.id === id)?.name ?? id, [data])
+  return useCallback(
+    (id: string) => data?.find((hotel) => hotel.hotel_id === id)?.name ?? id,
+    [data],
+  )
 }

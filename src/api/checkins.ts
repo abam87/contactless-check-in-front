@@ -55,7 +55,7 @@ export function checkinsApi(client: ApiClient) {
       })
     },
 
-    /** Ручки ещё нет на бэкенде (спека, «Зависимости от бэкенда», пункт 5). */
+    /** Если ручка не ответила, фильтр по отелю — поле «ID отеля». */
     listHotels() {
       return client.request<Hotel[]>('/hotels')
     },

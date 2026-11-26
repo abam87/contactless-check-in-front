@@ -103,8 +103,8 @@ test('uploadDocument sends multipart with document_type and file', async () => {
   expect((file as unknown as File).name).toBe('passport.jpg')
 })
 
-test('listHotels returns id and name', async () => {
-  await expect(api.listHotels()).resolves.toEqual([{ id: '1', name: 'Винтерфелл Арбат' }])
+test('listHotels returns hotel_id and name', async () => {
+  await expect(api.listHotels()).resolves.toEqual([{ hotel_id: '1', name: 'Винтерфелл Арбат' }])
 })
 
 test('updateStatus sends the body and returns the updated check-in', async () => {

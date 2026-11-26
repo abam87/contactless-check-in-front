@@ -43,12 +43,12 @@ export function CheckinFilters({ filters, onChange }: CheckinFiltersProps) {
           >
             <NativeSelectOption value="">Все отели</NativeSelectOption>
             {hotels?.map((hotel) => (
-              <NativeSelectOption key={hotel.id} value={hotel.id}>
+              <NativeSelectOption key={hotel.hotel_id} value={hotel.hotel_id}>
                 {hotel.name}
               </NativeSelectOption>
             ))}
             {/* Отель из адресной строки, которого нет в справочнике: иначе селект покажет «Все отели» при включённом фильтре. */}
-            {hotelId && !hotels?.some((hotel) => hotel.id === hotelId) && (
+            {hotelId && !hotels?.some((hotel) => hotel.hotel_id === hotelId) && (
               <NativeSelectOption value={hotelId}>{hotelId}</NativeSelectOption>
             )}
           </NativeSelect>

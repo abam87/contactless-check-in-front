@@ -38,7 +38,7 @@
 
 - Node 22 (закреплён в `.nvmrc`), Vite 7. Dev-сервер на порту 3001.
 - TypeScript strict. Тексты интерфейса на русском.
-- API-контракт: `https://contactless.wf-hotels.ru/api/v1/openapi.json`, префикс `/api/v1/contactless_checkin`.
+- API-контракт: `https://stg-contactless.wf-hotels.ru/api/v1/openapi.json` (ориентируемся на стейдж), префикс `/api/v1/contactless_checkin`.
   Типы генерируются из него `openapi-typescript` и коммитятся.
 - Logto: `https://oauth.wf-hotels.ru` (issuer `https://oauth.wf-hotels.ru/oidc`, через него же входят в админку бэкенда).
   SPA-приложение, `@logto/react`. Токен к API берётся `getAccessToken(resource)`, где `resource` — индикатор
@@ -253,7 +253,8 @@ contactless-check-in-front/
    хранится (`checkins.booking_number`, строка), наружу не отдаётся. Формат: цифры, у броней из Ghotel суффикс `B` (`323423423B`), с сайта без него (`24342432`).
    Пока поля нет, колонка и заголовок показывают только гостя, поиск работает только по телефону.
 4. Повторная загрузка после `checkin_rejected` должна возвращать заезд в `checkin_on_moderation`.
-5. Справочник отелей: `GET /hotels` -> `[{"id": string, "name": string}]`. Из него берутся пункты фильтра и
+5. Справочник отелей: `GET /hotels` -> `[{"hotel_id": string, "name": string}]` (сделано 2026-11-25).
+   Из него берутся пункты фильтра и
    названия в таблице и карточке. Пока ручки нет или она не ответила, вместо названия показывается `hotel_id`,
    а фильтр по отелю остаётся: вместо выпадающего списка поле «ID отеля» (API фильтрует по `hotel_id`).
 6. Поиск по телефону: фильтр сравнивает строку с базой как есть, а телефон хранится в том виде, в каком пришёл
