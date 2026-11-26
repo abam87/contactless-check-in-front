@@ -1,6 +1,7 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import type { CheckinsFilters, UploadDocumentInput } from './checkins'
+import { ApiError } from './client'
 import type { CheckinStatus, CheckinStatusUpdateIn } from './types'
 import { useApi } from './useApi'
 
@@ -16,63 +17,69 @@ export const hotelsKeys = { all: ['hotels'] as const }
 /** Как часто список перечитывается сам, пока вкладка на экране: новые заезды на проверке появляются без перезагрузки. */
 export const LIST_REFRESH_MS = 60_000
 
+/** С неработающей сессией опрашивать бэкенд бессмысленно: после 401 автообновление ждёт нового входа. */
+function pollInterval(error: unknown): number | false {
+  return error instanceof ApiError && error.status === 401 ? false : LIST_REFRESH_MS
+}
+
 export function useCheckinsQuery(filters: CheckinsFilters) {
   const api = useApi()
   return useQuery({
     queryKey: checkinsKeys.list(filters),
     queryFn: () => api.list(filters),
     placeholderData: (previous) => previous,
-    refetchInterval: LIST_REFRESH_MS,
+    refetchInterval: (query) => pollInterval(query.state.error),
   })
 }
 
 export type StatusCounts = Partial<Record<CheckinStatus | 'all', number>>
 
-const COUNTED: (CheckinStatus | 'all')[] = [
+const STATUSES: CheckinStatus[] = [
   'checkin_on_moderation',
   'docs_waiting',
   'checkin_accepted',
   'checkin_rejected',
-  'all',
 ]
 
 /**
- * Сколько заездов в каждом статусе при текущих отеле и телефоне. Отдельной ручки нет, поэтому это
- * запросы списка с `limit: 1`, из которых берётся только `total`. Статус, открытый в таблице
- * (`open`), не запрашивается: его `total` приходит с основным запросом и передаётся в `openTotal`.
+ * Сколько заездов в каждом статусе при текущих отеле и телефоне. Ручки счётчиков у бэкенда нет
+ * (`docs/backend-proposals.md`, пункт 3.8), поэтому по каждому статусу запрашивается его первая
+ * страница — тот же запрос, что делает таблица. Он даёт и число (`total`), и готовые строки: вкладка
+ * открывается из кэша, без ожидания сети. Статус, открытый в таблице (`open`), здесь не запрашивается,
+ * его число берётся из `openTotal`. «Все» — сумма четырёх статусов, отдельного запроса для неё нет.
  */
 export function useStatusCounts(
-  filters: Pick<CheckinsFilters, 'hotelId' | 'guestPhone'>,
+  filters: Pick<CheckinsFilters, 'hotelId' | 'guestPhone' | 'limit'>,
   open: CheckinStatus | 'all',
   openTotal: number | undefined,
 ): StatusCounts {
   const api = useApi()
-  const { hotelId, guestPhone } = filters
-  return useQueries({
-    queries: COUNTED.map((key) => {
-      const countFilters: CheckinsFilters = {
-        hotelId,
-        guestPhone,
-        status: key === 'all' ? undefined : key,
-        limit: 1,
-        offset: 0,
-      }
+  const { hotelId, guestPhone, limit } = filters
+
+  const pages = useQueries({
+    queries: STATUSES.map((status) => {
+      const pageFilters: CheckinsFilters = { status, hotelId, guestPhone, limit, offset: 0 }
       return {
-        queryKey: checkinsKeys.list(countFilters),
-        queryFn: () => api.list(countFilters),
-        enabled: key !== open,
-        refetchInterval: LIST_REFRESH_MS,
+        queryKey: checkinsKeys.list(pageFilters),
+        queryFn: () => api.list(pageFilters),
+        enabled: status !== open,
+        refetchInterval: (query: { state: { error: unknown } }) => pollInterval(query.state.error),
       }
     }),
-    combine: (results) =>
-      Object.fromEntries(
-        // Пока таблица новой вкладки грузится, показываем её прежний счётчик из кэша, а не пустоту.
-        COUNTED.map((key, index) => [
-          key,
-          (key === open ? openTotal : undefined) ?? results[index].data?.total,
-        ]),
-      ) as StatusCounts,
   })
+
+  const counts: StatusCounts = {}
+  STATUSES.forEach((status, index) => {
+    // Пока таблица новой вкладки грузится, показываем прежнее число из кэша, а не пустоту.
+    counts[status] = (status === open ? openTotal : undefined) ?? pages[index].data?.total
+  })
+  const known = STATUSES.map((status) => counts[status])
+  counts.all =
+    (open === 'all' ? openTotal : undefined) ??
+    (known.every((count) => count !== undefined)
+      ? known.reduce<number>((sum, count) => sum + (count ?? 0), 0)
+      : undefined)
+  return counts
 }
 
 export function useCheckinQuery(bookingId: string) {

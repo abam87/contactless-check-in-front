@@ -37,8 +37,9 @@ function renderPage(route = '/checkins') {
 
 const location = () => screen.getByTestId('location').textContent
 const tab = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) })
-/** Запрос счётчика вкладки: тот же список, но с `limit=1`. */
-const isCountRequest = (request: Request) => new URL(request.url).searchParams.get('limit') === '1'
+const statusOf = (request: Request) => new URL(request.url).searchParams.get('status')
+/** Запрос открытой по умолчанию вкладки; остальные статусы запрашиваются ради счётчиков. */
+const isOpenTab = (request: Request) => statusOf(request) === 'checkin_on_moderation'
 const rowOf = async (guest: string) => (await screen.findByText(guest)).closest('tr')!
 
 afterEach(() => {
@@ -161,16 +162,46 @@ test('"all" is the first tab, "on moderation" stays the default', async () => {
   expect(tab('На проверке')).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('the open tab takes its counter from the table request, not a second one', async () => {
-  const counted: (string | null)[] = []
+test('one request per status on open, none for "all": it is the sum', async () => {
+  const requested: (string | null)[] = []
   server.events.on('request:start', ({ request }) => {
-    if (isCountRequest(request)) counted.push(new URL(request.url).searchParams.get('status'))
+    if (new URL(request.url).pathname.endsWith('/checkins')) requested.push(statusOf(request))
   })
   renderPage()
   await waitFor(() => expect(tab('Все')).toHaveTextContent('Все5'))
-  expect(counted).not.toContain('checkin_on_moderation')
-  expect(counted).toHaveLength(4)
+  expect(requested.sort()).toEqual([
+    'checkin_accepted',
+    'checkin_on_moderation',
+    'checkin_rejected',
+    'docs_waiting',
+  ])
   server.events.removeAllListeners()
+})
+
+test('another tab opens from the already loaded page, without waiting for the network', async () => {
+  const user = userEvent.setup()
+  renderPage()
+  await waitFor(() => expect(tab('Принят')).toHaveTextContent('Принят1'))
+  await user.click(tab('Принят'))
+  // Без await: строки уже в кэше после запроса счётчика.
+  expect(screen.getByText(accepted.guest_name)).toBeInTheDocument()
+  expect(screen.queryByTestId('checkins-skeleton')).not.toBeInTheDocument()
+})
+
+test('auto-refresh stops after 401: a dead session is not polled', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  let calls = 0
+  server.use(
+    http.get(`${API}/checkins`, () => {
+      calls += 1
+      return HttpResponse.json({ detail: 'Invalid authentication credentials' }, { status: 401 })
+    }),
+  )
+  renderPage()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Сессия истекла, войдите снова')
+  await waitFor(() => expect(calls).toBe(4))
+  await vi.advanceTimersByTimeAsync(LIST_REFRESH_MS * 3)
+  expect(calls).toBe(4)
 })
 
 test('"all" shows every status', async () => {
@@ -277,7 +308,7 @@ test('list refreshes itself every minute without skeleton', async () => {
   let calls = 0
   server.use(
     http.get(`${API}/checkins`, ({ request }) => {
-      if (isCountRequest(request)) return HttpResponse.json(page([]))
+      if (!isOpenTab(request)) return HttpResponse.json(page([]))
       calls += 1
       return HttpResponse.json(
         page(calls === 1 ? [onModeration] : [onModeration, onModerationLater]),
@@ -300,7 +331,7 @@ test('failed background refresh keeps the table and says so', async () => {
   let calls = 0
   server.use(
     http.get(`${API}/checkins`, ({ request }) => {
-      if (isCountRequest(request)) return HttpResponse.json(page([]))
+      if (!isOpenTab(request)) return HttpResponse.json(page([]))
       calls += 1
       return calls === 1
         ? HttpResponse.json(page([onModeration]))

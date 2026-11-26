@@ -15,7 +15,8 @@ function errorText(error: unknown) {
 export function CheckinsPage() {
   const { filters, page, setFilter, setFilters, setPage } = useCheckinsFilters()
   const { data, error, isPlaceholderData } = useCheckinsQuery(filters)
-  // Счётчик открытой вкладки берём из уже загруженной таблицы, остальные считаются отдельными запросами.
+  // Счётчик открытой вкладки берём из таблицы; остальные статусы запрашиваются первой страницей,
+  // которая потом служит таблицей при открытии вкладки.
   const counts = useStatusCounts(
     filters,
     filters.status ?? 'all',
