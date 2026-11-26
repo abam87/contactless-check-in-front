@@ -42,6 +42,9 @@ export function RequireAuth() {
     )
   }
 
+  // Сначала вход, потом isLoading: SDK поднимает isLoading на время каждого getAccessToken, то есть при
+  // каждом запросе к API. Спиннер вместо страницы размонтировал бы её вместе с введённым текстом.
+  if (isAuthenticated) return <Outlet />
   if (isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
@@ -49,6 +52,5 @@ export function RequireAuth() {
       </div>
     )
   }
-  if (!isAuthenticated) return null
-  return <Outlet />
+  return null
 }

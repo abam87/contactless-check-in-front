@@ -60,3 +60,12 @@ test('a Logto error after sign in does not hide the app', () => {
   renderWithProviders(protectedRoutes, { route: '/checkins/42' })
   expect(screen.getByText('secret')).toBeInTheDocument()
 })
+
+test('a signed-in page stays mounted while Logto fetches a token', () => {
+  // SDK поднимает isLoading на время каждого getAccessToken, то есть при каждом запросе к API.
+  // Спиннер вместо страницы размонтировал бы её и стёр введённый текст и состояние.
+  mockLogto({ isAuthenticated: true, isLoading: true })
+  renderWithProviders(protectedRoutes, { route: '/checkins/42' })
+  expect(screen.getByText('secret')).toBeInTheDocument()
+  expect(screen.queryByRole('status')).not.toBeInTheDocument()
+})
