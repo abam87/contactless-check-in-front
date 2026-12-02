@@ -1,5 +1,3 @@
-import type { MouseEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useHotelName } from '@/api/queries'
 import type { CheckinOut } from '@/api/types'
 import { Link } from '@/components/ui/link'
@@ -26,18 +24,12 @@ interface CheckinsTableProps {
 }
 
 export function CheckinsTable({ items, isStale = false }: CheckinsTableProps) {
-  const navigate = useNavigate()
   const hotelName = useHotelName()
-
-  function openCheckin(event: MouseEvent, bookingId: string) {
-    // Клик по ссылке в строке обрабатывает сама ссылка; выделение текста мышью не должно открывать карточку.
-    if ((event.target as HTMLElement).closest('a') || window.getSelection()?.toString()) return
-    navigate(`/checkins/${bookingId}`)
-  }
 
   return (
     <div className="rounded-lg border bg-card">
-      <Table className={cn('transition-opacity', isStale && 'opacity-60')}>
+      {/* aria-busy: пока первой страницы нет, в таблице строки-заглушки. */}
+      <Table aria-busy={!items} className={cn('transition-opacity', isStale && 'opacity-60')}>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             {COLUMNS.map((column) => (
@@ -48,14 +40,10 @@ export function CheckinsTable({ items, isStale = false }: CheckinsTableProps) {
             </TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody data-testid={items ? undefined : 'checkins-skeleton'}>
+        <TableBody>
           {items
             ? items.map((checkin) => (
-                <TableRow
-                  key={checkin.booking_id}
-                  className="cursor-pointer hover:bg-muted"
-                  onClick={(event) => openCheckin(event, checkin.booking_id)}
-                >
+                <TableRow key={checkin.booking_id}>
                   {/* Имя и отель переносятся по словам, чтобы на узком экране таблица не уезжала за край. */}
                   <TableCell className="whitespace-normal">
                     <Link
@@ -82,9 +70,14 @@ export function CheckinsTable({ items, isStale = false }: CheckinsTableProps) {
                   <TableCell>
                     <StatusBadge status={checkin.status} />
                   </TableCell>
-                  {/* Подсказка для мыши; с клавиатуры карточку открывает ссылка в имени гостя. */}
-                  <TableCell aria-hidden="true" className="font-semibold text-primary">
-                    Открыть →
+                  <TableCell>
+                    <Link
+                      href={`/checkins/${checkin.booking_id}`}
+                      aria-label={`Открыть: ${checkin.guest_name}`}
+                      className="font-semibold"
+                    >
+                      Открыть →
+                    </Link>
                   </TableCell>
                 </TableRow>
               ))

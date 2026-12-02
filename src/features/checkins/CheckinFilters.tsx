@@ -5,91 +5,72 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
-import type { FilterName } from './useCheckinsFilters'
+import type { CheckinsSearch } from './useCheckinsFilters'
 
 interface CheckinFiltersProps {
   filters: CheckinsFilters
-  onChange: (patch: Partial<Record<FilterName, string>>) => void
+  onSearch: (search: CheckinsSearch) => void
 }
 
-/** Отель и телефон. Третий фильтр API, статус, вынесен во вкладки (`StatusTabs`). */
-export function CheckinFilters({ filters, onChange }: CheckinFiltersProps) {
-  const { data: hotels, isPending: hotelsPending } = useHotelsQuery()
+/**
+ * Отель и телефон в одной форме: поиск запускает только «Найти» (или Enter в поле), выбор отеля сам ничего
+ * не ищет. Третий фильтр API, статус, вынесен во вкладки (`StatusTabs`).
+ */
+export function CheckinFilters({ filters, onSearch }: CheckinFiltersProps) {
+  const { data: hotels = [] } = useHotelsQuery()
   const hotelId = filters.hotelId ?? ''
   const phone = filters.guestPhone ?? ''
-  const hasDirectory = Boolean(hotels && hotels.length > 0)
-  // Справочника нет (ручка не готова или не ответила): отель всё равно можно отфильтровать по id.
-  const hotelById = !hotelsPending && !hasDirectory
+  // Отель из адресной строки, которого нет в справочнике (или справочник не загрузился): показываем его id,
+  // иначе список был бы отфильтрован без видимой причины и без способа снять фильтр.
+  const unknownHotel = hotelId !== '' && !hotels.some((hotel) => hotel.hotel_id === hotelId)
+  const showHotel = hotels.length > 0 || unknownHotel
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    const patch: Partial<Record<FilterName, string>> = {
+    onSearch({
+      // Без списка отелей поля `hotel` в форме нет: тогда фильтр по отелю не трогаем.
+      hotel: showHotel ? String(form.get('hotel') ?? '') : undefined,
       phone: String(form.get('phone') ?? '').trim(),
-    }
-    if (hotelById) patch.hotel = String(form.get('hotel') ?? '').trim()
-    onChange(patch)
+    })
   }
 
   return (
-    <div className="flex flex-wrap items-end gap-4">
-      {hasDirectory && (
+    // key: поля берут начальные значения из адреса; при «назад / вперёд» и когда догрузился справочник
+    // отелей, форма создаётся заново с актуальными.
+    <form
+      key={`${phone}|${hotelId}|${hotels.length}`}
+      onSubmit={submitSearch}
+      className="flex flex-wrap items-end gap-4"
+    >
+      {showHotel && (
         <div className="grid gap-1.5">
           <Label htmlFor="filter-hotel">Отель</Label>
-          <NativeSelect
-            id="filter-hotel"
-            value={hotelId}
-            onChange={(event) => onChange({ hotel: event.target.value })}
-          >
+          <NativeSelect id="filter-hotel" name="hotel" defaultValue={hotelId}>
             <NativeSelectOption value="">Все отели</NativeSelectOption>
-            {hotels?.map((hotel) => (
+            {hotels.map((hotel) => (
               <NativeSelectOption key={hotel.hotel_id} value={hotel.hotel_id}>
                 {hotel.name}
               </NativeSelectOption>
             ))}
-            {/* Отель из адресной строки, которого нет в справочнике: иначе селект покажет «Все отели» при включённом фильтре. */}
-            {hotelId && !hotels?.some((hotel) => hotel.hotel_id === hotelId) && (
-              <NativeSelectOption value={hotelId}>{hotelId}</NativeSelectOption>
-            )}
+            {unknownHotel && <NativeSelectOption value={hotelId}>{hotelId}</NativeSelectOption>}
           </NativeSelect>
         </div>
       )}
-
-      {/* key: поля перечитывают значения из адреса при переходах «назад / вперёд». */}
-      <form
-        key={`${phone}|${hotelId}`}
-        onSubmit={submitSearch}
-        className="flex flex-wrap items-end gap-4"
-      >
-        {hotelById && (
-          <div className="grid gap-1.5">
-            <Label htmlFor="filter-hotel-id">ID отеля</Label>
-            <Input
-              id="filter-hotel-id"
-              name="hotel"
-              type="search"
-              autoComplete="off"
-              defaultValue={hotelId}
-              placeholder="Например, 12"
-              className="w-40"
-            />
-          </div>
-        )}
-        <div className="grid gap-1.5">
-          <Label htmlFor="filter-phone">Телефон</Label>
-          <Input
-            id="filter-phone"
-            name="phone"
-            type="search"
-            inputMode="tel"
-            autoComplete="off"
-            defaultValue={phone}
-            placeholder="+79991234567"
-            className="w-52"
-          />
-        </div>
-        <Button type="submit">Найти</Button>
-      </form>
-    </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="filter-phone">Телефон</Label>
+        <Input
+          id="filter-phone"
+          name="phone"
+          type="search"
+          inputMode="tel"
+          autoComplete="off"
+          defaultValue={phone}
+          placeholder="+79991234567"
+          className="w-52"
+        />
+      </div>
+      <Button type="submit">Найти</Button>
+    </form>
   )
 }

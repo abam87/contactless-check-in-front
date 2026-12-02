@@ -15,7 +15,7 @@ function errorText(error: unknown) {
 }
 
 export function CheckinsPage() {
-  const { filters, tab, page, setTab, setFilters, setPage } = useCheckinsFilters()
+  const { filters, tab, page, setTab, setSearch, setPage } = useCheckinsFilters()
   const { data, error, isPlaceholderData } = useCheckinsQuery(filters)
   const counts = useStatusCounts(filters, tab, isPlaceholderData ? undefined : data?.total)
   // Список не загрузился ни разу: показать нечего, кроме ошибки.
@@ -27,7 +27,7 @@ export function CheckinsPage() {
     <div className="flex flex-col gap-5">
       <h1 className="text-2xl font-semibold">Заезды</h1>
       <StatusTabs value={tab} counts={counts} onChange={setTab} />
-      <CheckinFilters filters={filters} onChange={setFilters} />
+      <CheckinFilters filters={filters} onSearch={setSearch} />
 
       {failed && <ErrorMessage>{errorText(error)}</ErrorMessage>}
       {refreshFailed && (

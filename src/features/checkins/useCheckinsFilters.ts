@@ -1,11 +1,14 @@
-import { useCallback, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { PAGE_SIZE, type CheckinsFilters } from '@/api/checkins'
 import { isCheckinStatus, type StatusTab } from './statuses'
 
-export const DEFAULT_TAB: StatusTab = 'checkin_on_moderation'
+const DEFAULT_TAB: StatusTab = 'checkin_on_moderation'
 
-export type FilterName = 'hotel' | 'phone'
+/** То, что задаёт форма поиска. Отель `undefined` — списка отелей в форме нет, фильтр по отелю не трогаем. */
+export interface CheckinsSearch {
+  hotel?: string
+  phone: string
+}
 
 /** Нет параметра — вкладка по умолчанию; пустой `status=` — «Все»; мусор в адресе — тоже по умолчанию. */
 function parseTab(raw: string | null): StatusTab {
@@ -17,70 +20,54 @@ function parsePage(raw: string | null): number {
   return raw !== null && /^[1-9]\d*$/.test(raw) ? Number(raw) : 1
 }
 
+/** Пустое значение убирает параметр из адреса. */
+function setOrDelete(params: URLSearchParams, name: string, value: string) {
+  if (value) params.set(name, value)
+  else params.delete(name)
+}
+
 /** Вкладка, фильтры и страница списка живут в адресной строке: ссылкой можно поделиться, «назад» возвращает выборку. */
 export function useCheckinsFilters() {
   const [params, setParams] = useSearchParams()
 
   const tab = parseTab(params.get('status'))
-  const hotelId = params.get('hotel') || undefined
-  const guestPhone = params.get('phone') || undefined
   const page = parsePage(params.get('page'))
+  const filters: CheckinsFilters = {
+    status: tab === 'all' ? undefined : tab,
+    hotelId: params.get('hotel') || undefined,
+    guestPhone: params.get('phone') || undefined,
+    limit: PAGE_SIZE,
+    offset: (page - 1) * PAGE_SIZE,
+  }
 
-  const filters: CheckinsFilters = useMemo(
-    () => ({
-      status: tab === 'all' ? undefined : tab,
-      hotelId,
-      guestPhone,
-      limit: PAGE_SIZE,
-      offset: (page - 1) * PAGE_SIZE,
-    }),
-    [tab, hotelId, guestPhone, page],
-  )
+  /** Любой переход списка — правка текущего адреса, остальные параметры сохраняются. */
+  function updateParams(change: (next: URLSearchParams) => void) {
+    setParams((previous) => {
+      const next = new URLSearchParams(previous)
+      change(next)
+      return next
+    })
+  }
 
-  /** Все переходы списка — правка текущего адреса; два `setParams` подряд затёрли бы друг друга. */
-  const updateParams = useCallback(
-    (change: (next: URLSearchParams) => void) => {
-      setParams((previous) => {
-        const next = new URLSearchParams(previous)
-        change(next)
-        return next
-      })
-    },
-    [setParams],
-  )
+  function setTab(nextTab: StatusTab) {
+    updateParams((next) => {
+      // «Все» пишется пустым `status=`: без параметра вернулась бы вкладка по умолчанию.
+      next.set('status', nextTab === 'all' ? '' : nextTab)
+      next.delete('page') // новая выборка начинается с первой страницы
+    })
+  }
 
-  /** Новая выборка начинается с первой страницы. */
-  const setTab = useCallback(
-    (nextTab: StatusTab) =>
-      updateParams((next) => {
-        // «Все» пишется пустым `status=`: без параметра вернулась бы вкладка по умолчанию.
-        next.set('status', nextTab === 'all' ? '' : nextTab)
-        next.delete('page')
-      }),
-    [updateParams],
-  )
+  function setSearch({ hotel, phone }: CheckinsSearch) {
+    updateParams((next) => {
+      if (hotel !== undefined) setOrDelete(next, 'hotel', hotel)
+      setOrDelete(next, 'phone', phone)
+      next.delete('page')
+    })
+  }
 
-  /** Несколько фильтров одним переходом; пустое значение убирает фильтр из адреса. */
-  const setFilters = useCallback(
-    (patch: Partial<Record<FilterName, string>>) =>
-      updateParams((next) => {
-        for (const [name, value] of Object.entries(patch)) {
-          if (value) next.set(name, value)
-          else next.delete(name)
-        }
-        next.delete('page')
-      }),
-    [updateParams],
-  )
+  function setPage(nextPage: number) {
+    updateParams((next) => setOrDelete(next, 'page', nextPage > 1 ? String(nextPage) : ''))
+  }
 
-  const setPage = useCallback(
-    (nextPage: number) =>
-      updateParams((next) => {
-        if (nextPage > 1) next.set('page', String(nextPage))
-        else next.delete('page')
-      }),
-    [updateParams],
-  )
-
-  return { filters, tab, page, setTab, setFilters, setPage }
+  return { filters, tab, page, setTab, setSearch, setPage }
 }

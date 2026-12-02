@@ -66,6 +66,13 @@ test('shows only check-ins on moderation by default, latest arrival first', asyn
   expect(screen.getByText('1–2 из 2')).toBeInTheDocument()
 })
 
+test('the table is marked busy until the first page arrives', async () => {
+  renderPage()
+  expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'true')
+  await rowOf(onModeration.guest_name)
+  expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'false')
+})
+
 test('unknown hotel id is shown as is', async () => {
   renderPage('/checkins?status=checkin_accepted')
   expect(within(await rowOf(accepted.guest_name)).getByText('77')).toBeInTheDocument()
@@ -76,33 +83,27 @@ const noHotels = () =>
     http.get(`${API}/hotels`, () => HttpResponse.json({ detail: 'Not Found' }, { status: 404 })),
   )
 
-test('without the hotels directory rows show ids and the hotel filter becomes an id field', async () => {
+test('without the hotels directory rows show ids and there is no hotel filter', async () => {
   noHotels()
   renderPage()
   const row = within(await rowOf(onModeration.guest_name))
   expect(row.getByText('1')).toBeInTheDocument()
   expect(screen.queryByRole('combobox', { name: 'Отель' })).not.toBeInTheDocument()
-  expect(await screen.findByRole('searchbox', { name: 'ID отеля' })).toBeInTheDocument()
-  expect(tab('На проверке')).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.queryByRole('searchbox', { name: 'ID отеля' })).not.toBeInTheDocument()
+  expect(screen.getByRole('searchbox', { name: 'Телефон' })).toBeInTheDocument()
 })
 
-test('hotel id and phone are applied together by one submit', async () => {
+test('a hotel filter from the url stays visible and removable without the directory', async () => {
   const user = userEvent.setup()
   noHotels()
-  renderPage('/checkins?status=&page=2')
-  await user.type(await screen.findByRole('searchbox', { name: 'ID отеля' }), '77')
-  await user.type(screen.getByRole('searchbox', { name: 'Телефон' }), '+79991234567{Enter}')
+  renderPage('/checkins?status=&hotel=77')
   expect(await screen.findByText(accepted.guest_name)).toBeInTheDocument()
-  expect(screen.getAllByRole('row')).toHaveLength(2)
-  expect(location()).toBe('/checkins?status=&phone=%2B79991234567&hotel=77')
-  expect(screen.getByRole('searchbox', { name: 'ID отеля' })).toHaveValue('77')
-})
-
-test('hotel id field is not shown while the directory is loading or loaded', async () => {
-  renderPage()
-  expect(screen.queryByRole('searchbox', { name: 'ID отеля' })).not.toBeInTheDocument()
-  await screen.findByRole('combobox', { name: 'Отель' })
-  expect(screen.queryByRole('searchbox', { name: 'ID отеля' })).not.toBeInTheDocument()
+  // Иначе список был бы отфильтрован без видимой причины и без способа снять фильтр.
+  const hotel = screen.getByRole('combobox', { name: 'Отель' })
+  expect(hotel).toHaveValue('77')
+  await user.selectOptions(hotel, 'Все отели')
+  await user.click(screen.getByRole('button', { name: 'Найти' }))
+  expect(location()).toBe('/checkins?status=')
 })
 
 test('changing status filter updates url and request', async () => {
@@ -185,7 +186,7 @@ test('another tab opens from the already loaded page, without waiting for the ne
   await user.click(tab('Принят'))
   // Без await: строки уже в кэше после запроса счётчика.
   expect(screen.getByText(accepted.guest_name)).toBeInTheDocument()
-  expect(screen.queryByTestId('checkins-skeleton')).not.toBeInTheDocument()
+  expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'false')
 })
 
 test('auto-refresh stops after 401: a dead session is not polled', async () => {
@@ -213,7 +214,7 @@ test('"all" shows every status', async () => {
   expect(screen.getByText('1–5 из 5')).toBeInTheDocument()
 })
 
-test('hotel filter lists hotels by name and filters the list', async () => {
+test('hotel filter lists hotels by name and is applied only by the search button', async () => {
   const user = userEvent.setup()
   renderPage('/checkins?status=')
   await rowOf(accepted.guest_name)
@@ -221,8 +222,28 @@ test('hotel filter lists hotels by name and filters the list', async () => {
     await screen.findByRole('combobox', { name: 'Отель' }),
     'Винтерфелл Арбат',
   )
+  // Выбор в списке сам ничего не ищет.
+  expect(location()).toBe('/checkins?status=')
+  expect(screen.getByText(accepted.guest_name)).toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'Найти' }))
   await waitFor(() => expect(screen.queryByText(accepted.guest_name)).not.toBeInTheDocument())
   expect(location()).toBe('/checkins?status=&hotel=1')
+  expect(screen.getByRole('combobox', { name: 'Отель' })).toHaveValue('1')
+})
+
+test('hotel and phone are applied together by one click', async () => {
+  const user = userEvent.setup()
+  renderPage('/checkins?status=&page=2')
+  await user.selectOptions(
+    await screen.findByRole('combobox', { name: 'Отель' }),
+    'Винтерфелл Арбат',
+  )
+  await user.type(screen.getByRole('searchbox', { name: 'Телефон' }), '+79995550055')
+  await user.click(screen.getByRole('button', { name: 'Найти' }))
+  expect(await screen.findByText(onModerationLater.guest_name)).toBeInTheDocument()
+  expect(screen.getAllByRole('row')).toHaveLength(2)
+  expect(location()).toBe('/checkins?status=&hotel=1&phone=%2B79995550055')
 })
 
 test('phone search is applied on submit, trimmed, and can be cleared', async () => {
@@ -261,11 +282,19 @@ test('shows api error', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Сервис недоступен')
 })
 
-test('row click navigates to detail', async () => {
+test('"open" at the end of a row leads to the card', async () => {
+  const user = userEvent.setup()
+  renderPage()
+  const row = within(await rowOf(onModeration.guest_name))
+  await user.click(row.getByRole('link', { name: `Открыть: ${onModeration.guest_name}` }))
+  expect(location()).toBe(`/checkins/${onModeration.booking_id}`)
+})
+
+test('a click elsewhere in the row does nothing: text can be selected and copied', async () => {
   const user = userEvent.setup()
   renderPage()
   await user.click(within(await rowOf(onModeration.guest_name)).getByText('+79991234567'))
-  expect(location()).toBe(`/checkins/${onModeration.booking_id}`)
+  expect(location()).toBe('/checkins')
 })
 
 test('guest name is a link to the card for keyboard users', async () => {
@@ -323,7 +352,7 @@ test('list refreshes itself every minute without skeleton', async () => {
 
   expect(await screen.findByText(onModerationLater.guest_name)).toBeInTheDocument()
   expect(screen.getByText(onModeration.guest_name)).toBeInTheDocument()
-  expect(screen.queryByTestId('checkins-skeleton')).not.toBeInTheDocument()
+  expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'false')
 })
 
 test('failed background refresh keeps the table and says so', async () => {

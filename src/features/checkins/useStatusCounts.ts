@@ -32,14 +32,16 @@ export function useStatusCounts(
   const countOf = (tab: StatusTab, cached: number | undefined) =>
     (tab === open ? openTotal : undefined) ?? cached
 
-  const counts: StatusCounts = {}
-  CHECKIN_STATUSES.forEach((status, index) => {
-    counts[status] = countOf(status, pages[index].data?.total)
-  })
-  const known = CHECKIN_STATUSES.map((status) => counts[status])
-  const sum = known.every((count) => count !== undefined)
-    ? known.reduce((total, count) => total + count, 0)
+  const byStatus = CHECKIN_STATUSES.map((status, index) =>
+    countOf(status, pages[index].data?.total),
+  )
+  // Сумма только когда известны все четыре числа: неполная сумма выглядела бы как настоящая.
+  const sum = byStatus.every((count) => count !== undefined)
+    ? byStatus.reduce((total, count) => total + count, 0)
     : undefined
-  counts.all = countOf('all', sum)
-  return counts
+
+  return {
+    all: countOf('all', sum),
+    ...Object.fromEntries(CHECKIN_STATUSES.map((status, index) => [status, byStatus[index]])),
+  }
 }

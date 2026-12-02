@@ -52,9 +52,9 @@ test.each(['0', '-2', 'abc', '1.5'])('broken page "%s" becomes page 1', (page) =
   expect(result.current.filters.offset).toBe(0)
 })
 
-test('setFilters writes the url and resets the page', () => {
+test('setSearch writes the url and resets the page', () => {
   const { result } = setup('/checkins?page=3')
-  act(() => result.current.setFilters({ hotel: '1' }))
+  act(() => result.current.setSearch({ hotel: '1', phone: '' }))
   expect(result.current.filters.hotelId).toBe('1')
   expect(result.current.page).toBe(1)
   expect(result.current.search).toBe('?hotel=1')
@@ -64,7 +64,7 @@ test('choosing "all" keeps an explicit empty status, clearing other filters remo
   const { result } = setup('/checkins?hotel=1&phone=123')
   act(() => result.current.setTab('all'))
   expect(result.current.filters.status).toBeUndefined()
-  act(() => result.current.setFilters({ phone: '', hotel: '' }))
+  act(() => result.current.setSearch({ phone: '', hotel: '' }))
   expect(result.current.search).toBe('?status=')
 })
 
@@ -80,4 +80,11 @@ test('setPage keeps filters; page 1 is not written to the url', () => {
   expect(result.current.search).toBe('?status=checkin_accepted&page=2')
   act(() => result.current.setPage(1))
   expect(result.current.search).toBe('?status=checkin_accepted')
+})
+
+test('setSearch without a hotel leaves the hotel filter as it is', () => {
+  // Так форма сообщает, что списка отелей в ней нет (справочник не загрузился).
+  const { result } = setup('/checkins?hotel=1')
+  act(() => result.current.setSearch({ phone: '123' }))
+  expect(result.current.search).toBe('?hotel=1&phone=123')
 })

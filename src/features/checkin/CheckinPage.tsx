@@ -43,7 +43,7 @@ function CheckinCard({ bookingId }: { bookingId: string }) {
       )
     }
     return (
-      <div className="flex flex-col gap-5" data-testid="checkin-skeleton">
+      <div className="flex flex-col gap-5" aria-busy="true">
         <Skeleton className="h-8 w-80" />
         <Skeleton className="h-64 w-full" />
       </div>

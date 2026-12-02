@@ -62,14 +62,13 @@ export function useUploadDocumentMutation(bookingId: string) {
   })
 }
 
-/** Справочник почти не меняется: грузим раз за сессию; при ошибке не повторяем, фильтр переходит на поле «ID отеля». */
+/** Справочник почти не меняется: грузим раз за сессию. Без него в таблице id отелей, а фильтра по отелю нет. */
 export function useHotelsQuery() {
   const api = useApi()
   return useQuery({
     queryKey: hotelsKeys.all,
     queryFn: () => api.listHotels(),
     staleTime: Infinity,
-    retry: false,
   })
 }
 
