@@ -18,6 +18,7 @@
 - API префикс `/api/v1/contactless_checkin`, типы только из `src/api/schema.d.ts`, руками схему не править.
 - Токен к API только из `useLogto().getAccessToken(env.VITE_LOGTO_API_RESOURCE)`. Никаких ключей сервиса в коде и env.
 - Все тексты интерфейса на русском, подписи статусов и типов документов ровно как в спеке.
+- Тесты лежат в подпапке `__tests__/` рядом с кодом, который проверяют (`src/features/checkin/__tests__/CheckinPage.test.tsx`), и импортируют его через `../`. В папке с кодом тестов нет. Так с 2026-12-02; пути к тестам в выполненных задачах 1–6 ниже записаны по-старому, без `__tests__/`.
 - UI-компоненты берутся из `src/components/ui` (shadcn/ui). Цвета только через токены темы из `globals.css`, без захардкоженных hex и ярких классов Tailwind (`bg-red-500` и т. п.) в фичах.
 - С сайта `wf_frontend_next` ничего не переносить.
 - Коммиты conventional commits, в конце сообщения строка `Co-Authored-By` текущей модели.
@@ -588,7 +589,7 @@ git commit -m "feat: check-in details with accept and reject actions"
 **Files:**
 - Create: `src/features/documents/documentTypes.ts`, `src/features/documents/UploadDocumentForm.tsx`, `src/features/documents/DocumentsSection.tsx`, `src/features/documents/DocumentsList.tsx`
 - Modify: `src/features/checkin/CheckinPage.tsx` (подключить `DocumentsSection`)
-- Test: `src/features/documents/documentTypes.test.ts`, `src/features/documents/UploadDocumentForm.test.tsx`
+- Test: `src/features/documents/__tests__/documentTypes.test.ts`, `src/features/documents/__tests__/UploadDocumentForm.test.tsx`
 
 **Interfaces:**
 - Consumes: `useUploadDocumentMutation`.
@@ -648,7 +649,7 @@ git commit -m "feat: upload check-in documents with client and server validation
 **Files:**
 - Create: `src/features/documents/DocumentViewer.tsx`
 - Modify: `src/features/documents/DocumentsList.tsx`, `src/features/documents/DocumentsSection.tsx`, `src/features/checkin/CheckinPage.tsx` (кнопки решения из просмотра), `src/api/queries.ts` (перечитывание карточки)
-- Test: `src/features/documents/DocumentsList.test.tsx`, `src/features/documents/DocumentViewer.test.tsx`
+- Test: `src/features/documents/__tests__/DocumentsList.test.tsx`, `src/features/documents/__tests__/DocumentViewer.test.tsx`
 
 **Interfaces:**
 - Consumes: `CheckinDocument` из `@/api/types` (временный тип с необязательным `url`, объявлен в Task 3), `Dialog`, `documentTypeLabel`.
@@ -693,7 +694,7 @@ test('decision buttons close the viewer and call back', async () => {
 ```
 
 ```tsx
-// src/features/checkin/CheckinPage.test.tsx, дополнительно
+// src/features/checkin/__tests__/CheckinPage.test.tsx, дополнительно
 test('accept from the viewer goes through confirmation', async () => {
 	// карточка на проверке: открыть документ, «Принять» в просмотре -> просмотр закрыт, открыт диалог 'Принять заселение?', PATCH ещё не отправлен
 })
@@ -728,7 +729,7 @@ git commit -m "feat: document viewer"
 
 **Files:**
 - Create: `Dockerfile`, `nginx/default.conf.template`, `nginx/security-headers.conf`, `nginx/40-write-config.sh`, `public/config.js`, `.dockerignore`
-- Modify: `README.md`, `index.html` (подключить `/config.js`), `src/config/env.ts`, `src/config/env.test.ts`, `.env.example`, `vite.config.ts` (значение `VITE_LOGTO_API_RESOURCE` в `test.env` без `/api`)
+- Modify: `README.md`, `index.html` (подключить `/config.js`), `src/config/env.ts`, `src/config/__tests__/env.test.ts`, `.env.example`, `vite.config.ts` (значение `VITE_LOGTO_API_RESOURCE` в `test.env` без `/api`)
 
 **Interfaces:**
 - Consumes: `npm run build`, переменные из `.env.example`.
@@ -737,7 +738,7 @@ git commit -m "feat: document viewer"
 
 - [ ] **Step 1: Настройки при старте, а не при сборке**
 
-Сначала тесты в `env.test.ts`: значение из `runtimeEnv` перекрывает `buildEnv`; пустая строка и отсутствующий ключ в `runtimeEnv` не перекрывают; без обоих значений ошибка называет переменную. Затем реализация. `public/config.js`: одна строка `window.__ENV__ = {}` (заглушка для dev и для `vite preview`). `index.html`: `<script src="/config.js"></script>` перед модулем приложения (обычный скрипт, не `type="module"`, чтобы выполнился раньше). `.env.example` и `test.env` в `vite.config.ts`: `VITE_LOGTO_API_RESOURCE` без `/api` — `https://stg-contactless.wf-hotels.ru` и `https://api.test`; `VITE_API_BASE_URL` в `.env.example` тоже адрес стейджа (ориентируемся на стейдж, для прода значения задаются переменными контейнера). В комментарии `.env.example` сказать, что это имя API resource из Logto, а не адрес запроса.
+Сначала тесты в `__tests__/env.test.ts`: значение из `runtimeEnv` перекрывает `buildEnv`; пустая строка и отсутствующий ключ в `runtimeEnv` не перекрывают; без обоих значений ошибка называет переменную. Затем реализация. `public/config.js`: одна строка `window.__ENV__ = {}` (заглушка для dev и для `vite preview`). `index.html`: `<script src="/config.js"></script>` перед модулем приложения (обычный скрипт, не `type="module"`, чтобы выполнился раньше). `.env.example` и `test.env` в `vite.config.ts`: `VITE_LOGTO_API_RESOURCE` без `/api` — `https://stg-contactless.wf-hotels.ru` и `https://api.test`; `VITE_API_BASE_URL` в `.env.example` тоже адрес стейджа (ориентируемся на стейдж, для прода значения задаются переменными контейнера). В комментарии `.env.example` сказать, что это имя API resource из Logto, а не адрес запроса.
 
 - [ ] **Step 2: `Dockerfile` и nginx**
 

@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { Link } from './link'
+import { Link } from '../link'
 
 test('internal href renders a router link', () => {
   render(

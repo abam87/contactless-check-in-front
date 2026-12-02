@@ -4,7 +4,7 @@ import { useCheckinsQuery } from '@/api/queries'
 import { mockLogto } from '@/test/mockLogto'
 import { API } from '@/test/msw/handlers'
 import { server } from '@/test/msw/server'
-import { Providers } from './providers'
+import { Providers } from '../providers'
 
 function CheckinsCount() {
   const query = useCheckinsQuery({})

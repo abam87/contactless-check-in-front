@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
 import { mockLogto } from '@/test/mockLogto'
 import { renderWithProviders } from '@/test/renderWithProviders'
-import { RequireAuth } from './RequireAuth'
+import { RequireAuth } from '../RequireAuth'
 
 const protectedRoutes = (
   <Routes>

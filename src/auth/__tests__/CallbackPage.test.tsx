@@ -3,7 +3,7 @@ import { screen } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { mockLogto, mockSignInCallback } from '@/test/mockLogto'
 import { renderWithProviders } from '@/test/renderWithProviders'
-import { CallbackPage } from './CallbackPage'
+import { CallbackPage } from '../CallbackPage'
 
 function Where() {
   const location = useLocation()

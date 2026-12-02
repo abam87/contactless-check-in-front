@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import { mockLogto } from '@/test/mockLogto'
 import { renderWithProviders } from '@/test/renderWithProviders'
-import { AppShell } from './AppShell'
+import { AppShell } from '../AppShell'
 
 const routes = (
   <Routes>

@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react'
-import { Badge } from './badge'
+import { Badge } from '../badge'
 
 test('warning variant uses soft status tokens', () => {
   render(<Badge variant="warning">На проверке</Badge>)

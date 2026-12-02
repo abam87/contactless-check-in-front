@@ -9,7 +9,7 @@ import { mockLogto } from '@/test/mockLogto'
 import { API } from '@/test/msw/handlers'
 import { server } from '@/test/msw/server'
 import { renderWithProviders } from '@/test/renderWithProviders'
-import { StatusActions, type StatusActionsHandle } from './StatusActions'
+import { StatusActions, type StatusActionsHandle } from '../StatusActions'
 
 const handle = createRef<StatusActionsHandle>()
 

@@ -14,7 +14,7 @@ import { mockLogto } from '@/test/mockLogto'
 import { API } from '@/test/msw/handlers'
 import { server } from '@/test/msw/server'
 import { renderWithProviders } from '@/test/renderWithProviders'
-import { CheckinsPage } from './CheckinsPage'
+import { CheckinsPage } from '../CheckinsPage'
 
 function Location() {
   const { pathname, search } = useLocation()

@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { PAGE_SIZE } from '@/api/checkins'
-import { useCheckinsFilters } from './useCheckinsFilters'
+import { useCheckinsFilters } from '../useCheckinsFilters'
 
 function setup(route: string) {
   const wrapper = ({ children }: { children: ReactNode }) => (

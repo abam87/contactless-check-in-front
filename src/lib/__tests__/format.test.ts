@@ -1,4 +1,4 @@
-import { formatDate, formatDateTime, formatTime, relativeDay } from './format'
+import { formatDate, formatDateTime, formatTime, relativeDay } from '../format'
 
 // Тесты идут в UTC (см. vite.config.ts)
 test('formats an ISO date in the local time zone', () => {

@@ -4,8 +4,8 @@ import { http, HttpResponse } from 'msw'
 import { accepted, docsWaiting, onModeration, onModerationLater } from '@/test/fixtures/checkins'
 import { API } from '@/test/msw/handlers'
 import { server } from '@/test/msw/server'
-import { checkinsApi } from './checkins'
-import { createApiClient } from './client'
+import { checkinsApi } from '../checkins'
+import { createApiClient } from '../client'
 
 const api = checkinsApi(
   createApiClient({ baseUrl: 'https://api.test', getToken: async () => 'tok' }),

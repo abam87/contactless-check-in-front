@@ -1,4 +1,4 @@
-import { STATUS_LABELS, STATUS_TABS, STATUS_VARIANTS } from './statuses'
+import { STATUS_LABELS, STATUS_TABS, STATUS_VARIANTS } from '../statuses'
 
 test('labels cover all statuses', () => {
   expect(Object.keys(STATUS_LABELS).sort()).toEqual([

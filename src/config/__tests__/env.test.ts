@@ -1,4 +1,4 @@
-import { parseEnv } from './env'
+import { parseEnv } from '../env'
 
 const valid = {
   VITE_API_BASE_URL: 'https://contactless.wf-hotels.ru',

@@ -1,4 +1,4 @@
-import { appendReason, REJECT_REASONS } from './rejectReasons'
+import { appendReason, REJECT_REASONS } from '../rejectReasons'
 
 test('reasons are exactly the ones from the spec', () => {
   expect(REJECT_REASONS).toEqual([

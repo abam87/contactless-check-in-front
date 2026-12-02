@@ -3,7 +3,7 @@
 import { http, HttpResponse } from 'msw'
 import { API } from '@/test/msw/handlers'
 import { server } from '@/test/msw/server'
-import { ApiError, createApiClient } from './client'
+import { ApiError, createApiClient } from '../client'
 
 const client = createApiClient({ baseUrl: 'https://api.test', getToken: async () => 'tok' })
 
