@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { Route, Routes } from 'react-router-dom'
@@ -120,4 +120,41 @@ test('documents section says when there are none', async () => {
   renderCard(docsWaiting.booking_id)
   await heading(docsWaiting.guest_name)
   expect(screen.getByText('Документов пока нет')).toBeInTheDocument()
+})
+
+const openDocument = async (user: ReturnType<typeof userEvent.setup>, filename: string) => {
+  await user.click(screen.getByRole('button', { name: `Открыть ${filename}` }))
+  return within(screen.getByRole('dialog'))
+}
+
+test('accept from the document viewer goes through the confirmation', async () => {
+  const patches: unknown[] = []
+  server.events.on('request:start', ({ request }) => {
+    if (request.method === 'PATCH') patches.push(request.url)
+  })
+  const user = renderCard(onModeration.booking_id)
+  await heading(onModeration.guest_name)
+  const viewer = await openDocument(user, 'passport.jpg')
+  await user.click(viewer.getByRole('button', { name: 'Принять' }))
+
+  expect(await screen.findByRole('heading', { name: 'Принять заселение?' })).toBeInTheDocument()
+  expect(screen.queryByText('1 из 3')).not.toBeInTheDocument()
+  expect(patches).toHaveLength(0)
+})
+
+test('reject from the document viewer leads to the reason field', async () => {
+  const user = renderCard(onModeration.booking_id)
+  await heading(onModeration.guest_name)
+  const viewer = await openDocument(user, 'passport.jpg')
+  await user.click(viewer.getByRole('button', { name: 'Отклонить' }))
+
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Комментарий' })).toHaveFocus())
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
+test('the viewer of a decided check-in has no decision buttons', async () => {
+  const user = renderCard(accepted.booking_id)
+  await heading(accepted.guest_name)
+  const viewer = await openDocument(user, 'passport-3.png')
+  expect(viewer.queryByRole('button', { name: 'Принять' })).toBeNull()
 })

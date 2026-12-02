@@ -52,14 +52,21 @@ export function useUpdateStatusMutation(bookingId: string) {
   })
 }
 
+/**
+ * Загрузка одного файла. Кэш здесь не обновляется: файлов может быть несколько, и карточку нужно
+ * перечитать один раз, после последнего — это делает `useRefreshCheckins`.
+ */
 export function useUploadDocumentMutation(bookingId: string) {
   const api = useApi()
-  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: UploadDocumentInput) => api.uploadDocument(bookingId, input),
-    // Загрузка может сменить статус (docs_waiting -> on_moderation), поэтому обновляем и список.
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: checkinsKeys.all }),
   })
+}
+
+/** Перечитать карточку и список: загрузка документов может сменить статус (docs_waiting -> on_moderation). */
+export function useRefreshCheckins() {
+  const queryClient = useQueryClient()
+  return () => queryClient.invalidateQueries({ queryKey: checkinsKeys.all })
 }
 
 /** Справочник почти не меняется: грузим раз за сессию. Без него в таблице id отелей, а фильтра по отелю нет. */

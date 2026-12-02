@@ -45,7 +45,7 @@ test('mock backend remembers a status change', async () => {
 
 test('mock backend keeps an uploaded document and moves waiting check-in to moderation', async () => {
   await api.uploadDocument(docsWaiting.booking_id, {
-    documentType: 'passport_main',
+    documentType: 'passport',
     file: new File(['x'], 'p.jpg', { type: 'image/jpeg' }),
   })
   const checkin = await api.get(docsWaiting.booking_id)
@@ -55,7 +55,7 @@ test('mock backend keeps an uploaded document and moves waiting check-in to mode
 
 test('get returns a check-in with documents and their urls', async () => {
   const checkin = await api.get(onModeration.booking_id)
-  expect(checkin.documents.map((document) => document.url)).toEqual([
+  expect(checkin.documents.map((document) => document.s3_link)).toEqual([
     'https://files.test/passport.jpg',
     'https://files.test/visa.png',
     'https://files.test/registration.pdf',
@@ -94,11 +94,11 @@ test('uploadDocument sends multipart with document_type and file', async () => {
     }),
   )
   await api.uploadDocument(onModeration.booking_id, {
-    documentType: 'passport_main',
+    documentType: 'passport',
     file: new File(['jpeg'], 'passport.jpg', { type: 'image/jpeg' }),
   })
   expect(contentType).toMatch(/^multipart\/form-data; boundary=/)
-  expect(documentType).toBe('passport_main')
+  expect(documentType).toBe('passport')
   expect(file).toBeInstanceOf(File)
   expect((file as unknown as File).name).toBe('passport.jpg')
 })

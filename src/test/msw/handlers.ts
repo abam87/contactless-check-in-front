@@ -61,9 +61,8 @@ export const handlers = [
       booking_id: checkin.booking_id,
       document_type: String(form.get('document_type')),
       filename: file instanceof File ? file.name : 'document',
-      s3_key: 'uploads/new.jpg',
       content_type: 'image/jpeg',
-      url: 'https://files.test/new.jpg',
+      s3_link: 'https://files.test/new.jpg',
     }
     checkin.documents.push(document)
     if (checkin.status === 'docs_waiting') checkin.status = 'checkin_on_moderation'

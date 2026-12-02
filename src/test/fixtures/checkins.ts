@@ -28,27 +28,24 @@ export const onModeration: CheckinWithDocuments = {
   documents: [
     {
       booking_id: '22222222-2222-4222-8222-222222222222',
-      document_type: 'passport_main',
+      document_type: 'passport',
       filename: 'passport.jpg',
-      s3_key: 'uploads/passport.jpg',
       content_type: 'image/jpeg',
-      url: 'https://files.test/passport.jpg',
+      s3_link: 'https://files.test/passport.jpg',
     },
     {
       booking_id: '22222222-2222-4222-8222-222222222222',
-      document_type: 'other',
+      document_type: 'migration_card',
       filename: 'visa.png',
-      s3_key: 'uploads/visa.png',
       content_type: 'image/png',
-      url: 'https://files.test/visa.png',
+      s3_link: 'https://files.test/visa.png',
     },
     {
       booking_id: '22222222-2222-4222-8222-222222222222',
-      document_type: 'passport_registration',
+      document_type: 'visa',
       filename: 'registration.pdf',
-      s3_key: 'uploads/registration.pdf',
       content_type: 'application/pdf',
-      url: 'https://files.test/registration.pdf',
+      s3_link: 'https://files.test/registration.pdf',
     },
   ],
 }
@@ -65,11 +62,10 @@ export const onModerationLater: CheckinWithDocuments = {
   documents: [
     {
       booking_id: '55555555-5555-4555-8555-555555555555',
-      document_type: 'passport_main',
+      document_type: 'passport',
       filename: 'passport-2.jpg',
-      s3_key: 'uploads/passport-2.jpg',
       content_type: 'image/jpeg',
-      url: 'https://files.test/passport-2.jpg',
+      s3_link: 'https://files.test/passport-2.jpg',
     },
   ],
 }
@@ -84,9 +80,9 @@ export const accepted: CheckinWithDocuments = {
   documents: [
     {
       booking_id: '33333333-3333-4333-8333-333333333333',
-      document_type: 'passport_main',
-      filename: 'no-url.png',
-      s3_key: 'uploads/no-url.png',
+      document_type: 'passport',
+      filename: 'passport-3.png',
+      s3_link: 'https://files.test/passport-3.png',
       content_type: 'image/png',
     },
   ],

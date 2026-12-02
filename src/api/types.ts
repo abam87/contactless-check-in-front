@@ -10,16 +10,8 @@ export type CheckinDocumentOut = Schemas['CheckinDocumentOut']
 export type CheckinWithDocumentsOut = Schemas['CheckinWithDocumentsOut']
 export type Hotel = Schemas['HotelOut']
 
-/*
- * Временные типы до обновления бэкенда (спека, «Зависимости от бэкенда», пункт 2).
- * Когда в OpenAPI появится `url` у документа, перегенерировать схему (`npm run api:types`)
- * и заменить их алиасами на `Schemas[...]`.
- */
+/** Документ заезда. `s3_link` — временная ссылка на файл в хранилище (живёт около часа). */
+export type CheckinDocument = CheckinDocumentOut
 
-/** Документ с прямой ссылкой на файл. Пока бэкенд не отдаёт `url`, поля нет. */
-export type CheckinDocument = CheckinDocumentOut & { url?: string | null }
-
-/** Карточка заезда, у документов которой может быть `url`. */
-export type CheckinWithDocuments = Omit<CheckinWithDocumentsOut, 'documents'> & {
-  documents: CheckinDocument[]
-}
+/** Карточка заезда с документами. */
+export type CheckinWithDocuments = CheckinWithDocumentsOut

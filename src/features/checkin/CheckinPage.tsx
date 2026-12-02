@@ -2,13 +2,13 @@ import { useRef } from 'react'
 import { useParams } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import { useCheckinQuery } from '@/api/queries'
-import type { CheckinWithDocuments } from '@/api/types'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorMessage } from '@/components/common/ErrorMessage'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Link } from '@/components/ui/link'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StatusBadge } from '@/features/checkins/StatusBadge'
+import { DocumentsSection } from '@/features/documents/DocumentsSection'
 import { CheckinInfo } from './CheckinInfo'
 import { StatusActions, type StatusActionsHandle } from './StatusActions'
 
@@ -50,6 +50,8 @@ function CheckinCard({ bookingId }: { bookingId: string }) {
     )
   }
 
+  const onModeration = checkin.status === 'checkin_on_moderation'
+
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
@@ -74,34 +76,12 @@ function CheckinCard({ bookingId }: { bookingId: string }) {
         <StatusActions ref={statusActionsRef} checkin={checkin} />
       </div>
 
-      <DocumentsPlaceholder checkin={checkin} />
+      <DocumentsSection
+        checkin={checkin}
+        // Решение из просмотра документа идёт через панель: подтверждение и проверка причины в одном месте.
+        onAccept={onModeration ? () => statusActionsRef.current?.accept() : undefined}
+        onReject={onModeration ? () => statusActionsRef.current?.reject() : undefined}
+      />
     </div>
-  )
-}
-
-/** Временно, до Task 7: там появится `DocumentsSection` с загрузкой, в Task 8 — превью и просмотр. */
-function DocumentsPlaceholder({ checkin }: { checkin: CheckinWithDocuments }) {
-  return (
-    <Card role="region" aria-labelledby="documents-title">
-      <CardHeader>
-        <CardTitle id="documents-title" className="text-lg">
-          Документы{' '}
-          <span className="font-normal text-muted-foreground tabular-nums">
-            {checkin.documents.length}
-          </span>
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        {checkin.documents.length === 0 ? (
-          <p className="text-muted-foreground">Документов пока нет</p>
-        ) : (
-          <ul className="grid gap-2">
-            {checkin.documents.map((document) => (
-              <li key={document.s3_key}>{document.filename}</li>
-            ))}
-          </ul>
-        )}
-      </CardContent>
-    </Card>
   )
 }

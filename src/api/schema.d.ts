@@ -151,8 +151,8 @@ export interface components {
             document_type: string;
             /** Filename */
             filename: string;
-            /** S3 Key */
-            s3_key: string;
+            /** S3 Link */
+            s3_link: string;
             /** Content Type */
             content_type: string;
         };
