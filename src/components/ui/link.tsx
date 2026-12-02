@@ -9,7 +9,7 @@ const linkVariants = cva(
   {
     variants: {
       variant: {
-        default: 'text-primary underline-offset-4 hover:underline',
+        default: 'text-link underline-offset-4 hover:underline',
         muted: 'text-muted-foreground hover:text-foreground',
       },
     },

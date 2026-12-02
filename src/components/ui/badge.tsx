@@ -17,6 +17,7 @@ const badgeVariants = cva(
         ghost: '[a&]:hover:bg-accent [a&]:hover:text-accent-foreground',
         link: 'text-primary underline-offset-4 [a&]:hover:underline',
         neutral: 'bg-neutral-soft text-neutral-foreground',
+        info: 'bg-info-soft text-info-foreground',
         warning: 'bg-warning-soft text-warning-foreground',
         success: 'bg-success-soft text-success-foreground',
         danger: 'bg-danger-soft text-danger-foreground',

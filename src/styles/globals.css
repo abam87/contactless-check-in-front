@@ -2,49 +2,59 @@
 @import '@fontsource-variable/inter';
 
 /*
- * Тема кабинета паспортистки: холодная нейтральная база, один синий акцент, залитая синим шапка
- * и мягкие статусные пары. Крупный текст (16 px) и высокие элементы управления: за экраном сидят весь день.
- * Только светлая тема. Значения описаны в спеке, раздел «Визуальный стиль».
+ * Тема кабинета паспортистки в корпоративных цветах: золото в шапке, заголовках и выбранной вкладке,
+ * синий для действий, тёмно-синий текст. Значения брендовых цветов взяты с сайта (`wf_frontend_next`,
+ * `styles/variables.scss`) по решению пользователя; шрифт остаётся Inter. Крупный текст (16 px) и высокие
+ * элементы управления: за экраном сидят весь день. Только светлая тема. Описание — в спеке, «Визуальный стиль».
  */
 :root {
-  --radius: 0.5rem;
+  --radius: 0.375rem;
 
-  --background: #f4f6f8;
-  --foreground: #252a31;
+  /* Бренд */
+  --brand: #b79f47;
+  /* Тёмное золото: на нём читается белый текст, им же набраны заголовки страниц */
+  --brand-dark: #8f7409;
+
+  --background: #f4f4f5;
+  --foreground: #161d36;
   --card: #ffffff;
-  --card-foreground: #252a31;
+  --card-foreground: #161d36;
   --popover: #ffffff;
-  --popover-foreground: #252a31;
+  --popover-foreground: #161d36;
 
-  --primary: #3d6c9e;
+  --primary: #428dff;
   --primary-foreground: #ffffff;
-  --secondary: #e8ebef;
-  --secondary-foreground: #252a31;
-  --muted: #eff4f9;
-  --muted-foreground: #667080;
-  --accent: #e2ecf6;
-  --accent-foreground: #254f7c;
-  --accent-border: #9dbbd9;
-  --destructive: #b4534b;
+  /* Синий для текста ссылок: брендовый #428dff на белом читается плохо */
+  --link: #1f63cf;
+  --secondary: #e9e9ee;
+  --secondary-foreground: #161d36;
+  --muted: #eceef2;
+  --muted-foreground: #6b7083;
+  /* Наведение и выбранное: бледное золото */
+  --accent: #f6f1df;
+  --accent-foreground: #5c4b06;
+  --accent-border: #e3d7a8;
+  --destructive: #d64545;
 
-  --border: #dfe3e8;
-  --input: #c8cfd8;
-  --ring: #3d6c9e;
+  --border: #e4e4e7;
+  --input: #c9ccd6;
+  --ring: #428dff;
 
-  /* Шапка: чуть темнее акцента, чтобы белый текст читался */
-  --header: #34608f;
+  --header: var(--brand-dark);
   --header-foreground: #ffffff;
-  --header-muted: #d3e0ee;
+  --header-muted: #f0e6bd;
 
   /* Статусы: мягкий фон и тёмный текст того же тона */
-  --neutral-soft: #e8ebef;
-  --neutral-foreground: #4c5562;
-  --warning-soft: #f5e9c8;
-  --warning-foreground: #6e5416;
-  --success-soft: #dcefe1;
-  --success-foreground: #2f6344;
-  --danger-soft: #f6dfdb;
-  --danger-foreground: #8a3a33;
+  --neutral-soft: #e9e9ee;
+  --neutral-foreground: #4a4f63;
+  --info-soft: #e6f0ff;
+  --info-foreground: #1f63cf;
+  --warning-soft: #f6f1df;
+  --warning-foreground: #6f5a07;
+  --success-soft: #e1f6ea;
+  --success-foreground: #1c7c45;
+  --danger-soft: #fdeaea;
+  --danger-foreground: #b02a2a;
 }
 
 @theme inline {
@@ -74,12 +84,17 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-accent-border: var(--accent-border);
+  --color-brand: var(--brand);
+  --color-brand-dark: var(--brand-dark);
+  --color-link: var(--link);
   --color-header: var(--header);
   --color-header-foreground: var(--header-foreground);
   --color-header-muted: var(--header-muted);
 
   --color-neutral-soft: var(--neutral-soft);
   --color-neutral-foreground: var(--neutral-foreground);
+  --color-info-soft: var(--info-soft);
+  --color-info-foreground: var(--info-foreground);
   --color-warning-soft: var(--warning-soft);
   --color-warning-foreground: var(--warning-foreground);
   --color-success-soft: var(--success-soft);

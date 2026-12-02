@@ -106,7 +106,7 @@ export function UploadDocumentForm({ bookingId, onUnfinished }: UploadDocumentFo
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-2">
           <Label htmlFor={typeId}>Тип документа</Label>
-          <NativeSelect id={typeId} name="document_type" disabled={sending} className="w-72">
+          <NativeSelect id={typeId} name="document_type" disabled={sending} className="w-56">
             {DOCUMENT_TYPES.map((type) => (
               <NativeSelectOption key={type.value} value={type.value}>
                 {type.label}
@@ -114,7 +114,7 @@ export function UploadDocumentForm({ bookingId, onUnfinished }: UploadDocumentFo
             ))}
           </NativeSelect>
         </div>
-        <div className="flex flex-col gap-2">
+        <div className="flex min-w-0 flex-1 basis-48 flex-col gap-2">
           <Label htmlFor={filesId}>Файлы</Label>
           <Input
             id={filesId}

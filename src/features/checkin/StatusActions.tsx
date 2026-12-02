@@ -99,7 +99,7 @@ export function StatusActions({ checkin, ref }: StatusActionsProps) {
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-auto min-h-9 py-1.5 text-left whitespace-normal"
+                className="h-auto min-h-9 rounded-2xl border-accent-border bg-accent py-1.5 text-left font-medium whitespace-normal text-accent-foreground shadow-none hover:bg-accent-border/60"
                 onClick={() => changeComment(appendReason(comment, reason))}
               >
                 {reason}
@@ -129,13 +129,8 @@ export function StatusActions({ checkin, ref }: StatusActionsProps) {
 
         {error && <ErrorMessage>{error}</ErrorMessage>}
 
-        <div className="flex flex-wrap justify-end gap-3">
-          <Button
-            type="button"
-            disabled={mutation.isPending}
-            className="bg-danger-soft text-danger-foreground hover:bg-danger-soft/70"
-            onClick={reject}
-          >
+        <div className="grid grid-cols-2 gap-3">
+          <Button type="button" variant="reject" disabled={mutation.isPending} onClick={reject}>
             Отклонить
           </Button>
           <Button type="button" disabled={mutation.isPending} onClick={accept}>

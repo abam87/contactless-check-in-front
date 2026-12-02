@@ -55,33 +55,39 @@ function CheckinCard({ bookingId }: { bookingId: string }) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <Link href="/checkins" variant="muted" className="self-start text-sm">
+        <Link href="/checkins" className="self-start text-sm font-semibold">
           ← К списку
         </Link>
-        <h1 className="text-2xl font-semibold">Заезд: {checkin.guest_name}</h1>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <h1 className="text-3xl font-bold text-brand-dark">Заезд: {checkin.guest_name}</h1>
+          <StatusBadge status={checkin.status} />
+        </div>
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <Card>
+      {/*
+        Слева то, с чем работают: документы и решение. Справа данные брони — на широком экране блок
+        прилипает и остаётся на виду при прокрутке. На узком экране данные брони идут первыми.
+      */}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <Card className="lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1">
           <CardHeader>
-            <CardTitle>
-              <StatusBadge status={checkin.status} />
-            </CardTitle>
+            <CardTitle className="text-lg">Гость и бронь</CardTitle>
           </CardHeader>
           <CardContent>
             <CheckinInfo checkin={checkin} />
           </CardContent>
         </Card>
 
-        <StatusActions ref={statusActionsRef} checkin={checkin} />
+        <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1">
+          <DocumentsSection
+            checkin={checkin}
+            // Решение из просмотра документа идёт через панель: подтверждение и проверка причины в одном месте.
+            onAccept={onModeration ? () => statusActionsRef.current?.accept() : undefined}
+            onReject={onModeration ? () => statusActionsRef.current?.reject() : undefined}
+          />
+          <StatusActions ref={statusActionsRef} checkin={checkin} />
+        </div>
       </div>
-
-      <DocumentsSection
-        checkin={checkin}
-        // Решение из просмотра документа идёт через панель: подтверждение и проверка причины в одном месте.
-        onAccept={onModeration ? () => statusActionsRef.current?.accept() : undefined}
-        onReject={onModeration ? () => statusActionsRef.current?.reject() : undefined}
-      />
     </div>
   )
 }

@@ -90,7 +90,7 @@ export function DocumentViewer({
         />
 
         <aside className="flex flex-col gap-5 overflow-auto border-t p-6 lg:border-t-0 lg:border-l">
-          <DialogTitle>Данные брони</DialogTitle>
+          <DialogTitle className="text-xl text-brand-dark">Данные брони</DialogTitle>
           <DialogDescription className="sr-only">
             Документ гостя и данные заезда для сверки
           </DialogDescription>
@@ -103,8 +103,8 @@ export function DocumentViewer({
             <Field label="Файл">{document.filename}</Field>
           </dl>
           {onAccept && onReject && (
-            <div className="mt-auto flex flex-wrap gap-3">
-              <Button type="button" variant="outline" onClick={() => decide(onReject)}>
+            <div className="mt-auto grid grid-cols-2 gap-3">
+              <Button type="button" variant="reject" onClick={() => decide(onReject)}>
                 Отклонить
               </Button>
               <Button type="button" onClick={() => decide(onAccept)}>

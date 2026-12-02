@@ -25,7 +25,12 @@ export function CheckinsPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="text-2xl font-semibold">Заезды</h1>
+      <div className="flex flex-col gap-1">
+        <h1 className="text-3xl font-bold text-brand-dark">Заезды</h1>
+        <p className="text-muted-foreground">
+          Проверьте документы гостей и примите решение о заселении
+        </p>
+      </div>
       <StatusTabs value={tab} counts={counts} onChange={setTab} />
       <CheckinFilters filters={filters} onSearch={setSearch} />
 

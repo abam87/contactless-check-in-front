@@ -16,7 +16,11 @@ const routes = (
 test('shows the title, the user name and the page', async () => {
   mockLogto()
   renderWithProviders(routes, { route: '/checkins' })
-  expect(screen.getByText('Бесконтактное заселение')).toBeInTheDocument()
+  expect(screen.getByText('Winterfell')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /Бесконтактное заселение/ })).toHaveAttribute(
+    'href',
+    '/checkins',
+  )
   expect(await screen.findByText('Мария Паспортистка')).toBeInTheDocument()
   expect(screen.getByText('page')).toBeInTheDocument()
 })

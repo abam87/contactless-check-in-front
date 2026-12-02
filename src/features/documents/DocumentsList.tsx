@@ -16,7 +16,7 @@ export function DocumentsList({ documents, onOpen, onLinkFailed }: DocumentsList
     return <p className="text-muted-foreground">Документов пока нет</p>
   }
   return (
-    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {documents.map((document, index) => {
         const type = documentTypeLabel(document.document_type)
         return (

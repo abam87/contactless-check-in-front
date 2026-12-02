@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { accepted, docsWaiting, onModeration, onModerationLater } from '@/test/fixtures/checkins'
 import { API } from '@/test/msw/handlers'
 import { server } from '@/test/msw/server'
-import { checkinsApi } from '../checkins'
+import { checkinsApi, PAGE_SIZE } from '../checkins'
 import { createApiClient } from '../client'
 
 const api = checkinsApi(
@@ -23,7 +23,7 @@ test('list maps filters to query params', async () => {
   expect(Object.fromEntries(params)).toEqual({
     hotel_id: '1',
     status: 'checkin_on_moderation',
-    limit: '50',
+    limit: String(PAGE_SIZE),
     offset: '50',
   })
 })

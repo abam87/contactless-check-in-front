@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Outlet } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Link } from '@/components/ui/link'
+import { Logo } from './Logo'
 
 /** Имя из ID-токена: те же поля, что у userinfo, но без запроса к Logto. */
 function useUserName() {
@@ -26,14 +27,18 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen">
-      <header className="bg-header text-header-foreground">
+      <header className="border-b-4 border-brand bg-header text-header-foreground">
         <div className="mx-auto flex h-15 max-w-6xl items-center justify-between gap-4 px-6">
           <Link
             href="/checkins"
             variant="muted"
-            className="text-lg font-semibold text-header-foreground hover:text-header-foreground focus-visible:ring-white/60"
+            className="flex items-center gap-4 text-header-foreground hover:text-header-foreground focus-visible:ring-white/60"
           >
-            Бесконтактное заселение
+            <Logo className="size-10 shrink-0" />
+            <span className="text-xl font-bold tracking-[0.14em] uppercase">Winterfell</span>
+            <span className="border-l border-white/35 pl-4 font-semibold">
+              Бесконтактное заселение
+            </span>
           </Link>
           <div className="flex items-center gap-2">
             {name && <span className="text-header-muted">{name}</span>}

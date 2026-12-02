@@ -41,7 +41,7 @@ export function CheckinFilters({ filters, onSearch }: CheckinFiltersProps) {
     <form
       key={`${phone}|${hotelId}|${hotels.length}`}
       onSubmit={submitSearch}
-      className="flex flex-wrap items-end gap-4"
+      className="flex flex-wrap items-end gap-4 rounded-xl border bg-card px-5 py-4"
     >
       {showHotel && (
         <div className="grid gap-1.5">

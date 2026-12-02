@@ -11,7 +11,7 @@ interface StatusTabsProps {
 /** Статусы вкладками со счётчиками: сколько ждёт проверки, видно сразу при открытии. */
 export function StatusTabs({ value, counts, onChange }: StatusTabsProps) {
   return (
-    <div role="group" aria-label="Статус" className="flex flex-wrap gap-2">
+    <div role="group" aria-label="Статус" className="flex flex-wrap gap-x-7 border-b">
       {STATUS_TABS.map((tab) => {
         const active = value === tab.value
         const count = counts[tab.value]
@@ -24,11 +24,11 @@ export function StatusTabs({ value, counts, onChange }: StatusTabsProps) {
             aria-pressed={active}
             onClick={() => onChange(tab.value)}
             className={cn(
-              'inline-flex h-11 items-center gap-2 rounded-md border border-input bg-card px-4 font-medium transition-colors outline-none',
-              'hover:bg-muted focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
-              active &&
-                'border-accent-border bg-accent font-semibold text-accent-foreground hover:bg-accent',
-              empty && 'text-muted-foreground',
+              // Нижняя граница вкладки ложится на линию под рядом; у выбранной она золотая.
+              '-mb-px inline-flex h-12 cursor-pointer items-center gap-2 rounded-t-sm border-b-[3px] border-transparent font-semibold transition-colors outline-none',
+              'hover:border-accent-border focus-visible:ring-[3px] focus-visible:ring-ring/50',
+              active && 'border-brand hover:border-brand',
+              empty && 'font-medium text-muted-foreground',
             )}
           >
             {tab.label}
@@ -36,8 +36,8 @@ export function StatusTabs({ value, counts, onChange }: StatusTabsProps) {
               <span
                 className={cn(
                   'rounded-full px-2.5 py-px text-sm tabular-nums',
-                  active && 'bg-primary text-primary-foreground',
-                  !active && !empty && 'bg-neutral-soft text-neutral-foreground',
+                  active && 'bg-brand text-white',
+                  !active && !empty && 'bg-muted text-muted-foreground',
                   empty && 'px-0',
                 )}
               >

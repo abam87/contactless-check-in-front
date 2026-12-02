@@ -11,8 +11,8 @@ export const STATUS_LABELS: Record<CheckinStatus, string> = {
 }
 
 export const STATUS_VARIANTS = {
-  docs_waiting: 'neutral',
-  checkin_on_moderation: 'warning',
+  docs_waiting: 'warning',
+  checkin_on_moderation: 'info',
   checkin_accepted: 'success',
   checkin_rejected: 'danger',
 } as const satisfies Record<CheckinStatus, string>

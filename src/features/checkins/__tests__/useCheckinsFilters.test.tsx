@@ -41,7 +41,7 @@ test('reads hotel, phone and page from the url', () => {
     status: 'checkin_accepted',
     hotelId: '1',
     guestPhone: '+79991234567',
-    offset: 100,
+    offset: PAGE_SIZE * 2,
   })
   expect(result.current.page).toBe(3)
 })

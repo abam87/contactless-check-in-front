@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { Route, Routes, useLocation } from 'react-router-dom'
+import { PAGE_SIZE } from '@/api/checkins'
 import { LIST_REFRESH_MS } from '@/api/queries'
 import {
   accepted,
@@ -282,12 +283,24 @@ test('shows api error', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Сервис недоступен')
 })
 
-test('"open" at the end of a row leads to the card', async () => {
+test('the button at the end of a row on moderation says "check" and leads to the card', async () => {
   const user = userEvent.setup()
   renderPage()
   const row = within(await rowOf(onModeration.guest_name))
-  await user.click(row.getByRole('link', { name: `Открыть: ${onModeration.guest_name}` }))
+  await user.click(row.getByRole('link', { name: `Проверить: ${onModeration.guest_name}` }))
   expect(location()).toBe(`/checkins/${onModeration.booking_id}`)
+})
+
+test('rows in other statuses have "open" instead of "check"', async () => {
+  const user = userEvent.setup()
+  renderPage()
+  await rowOf(onModeration.guest_name)
+  await user.click(tab('Принят'))
+  const row = within(await rowOf(accepted.guest_name))
+  expect(row.getByRole('link', { name: `Открыть: ${accepted.guest_name}` })).toHaveTextContent(
+    'Открыть',
+  )
+  expect(row.queryByRole('link', { name: /Проверить/ })).toBeNull()
 })
 
 test('a click elsewhere in the row does nothing: text can be selected and copied', async () => {
@@ -308,7 +321,9 @@ test('guest name is a link to the card for keyboard users', async () => {
 
 test('pagination moves through pages and keeps filters', async () => {
   const user = userEvent.setup()
-  const many = Array.from({ length: 120 }, (_, index) => ({
+  // Три страницы, последняя неполная; от размера страницы тест не зависит.
+  const total = PAGE_SIZE * 2 + 1
+  const many = Array.from({ length: total }, (_, index) => ({
     ...onModeration,
     booking_id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
     guest_name: `Гость ${index}`,
@@ -322,14 +337,19 @@ test('pagination moves through pages and keeps filters', async () => {
     }),
   )
   renderPage()
-  expect(await screen.findByText('1–50 из 120')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Назад' })).toBeDisabled()
-  await user.click(screen.getByRole('button', { name: 'Вперёд' }))
-  expect(await screen.findByText('51–100 из 120')).toBeInTheDocument()
+  expect(await screen.findByText(`1–${PAGE_SIZE} из ${total}`)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Предыдущая страница' })).toBeDisabled()
+
+  await user.click(screen.getByRole('button', { name: 'Следующая страница' }))
+  expect(
+    await screen.findByText(`${PAGE_SIZE + 1}–${PAGE_SIZE * 2} из ${total}`),
+  ).toBeInTheDocument()
   expect(location()).toBe('/checkins?page=2')
-  await user.click(screen.getByRole('button', { name: 'Вперёд' }))
-  expect(await screen.findByText('101–120 из 120')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Вперёд' })).toBeDisabled()
+
+  await user.click(screen.getByRole('button', { name: 'Страница 3' }))
+  expect(await screen.findByText(`${total}–${total} из ${total}`)).toBeInTheDocument()
+  expect(location()).toBe('/checkins?page=3')
+  expect(screen.getByRole('button', { name: 'Следующая страница' })).toBeDisabled()
 })
 
 test('list refreshes itself every minute without skeleton', async () => {
@@ -372,4 +392,11 @@ test('failed background refresh keeps the table and says so', async () => {
   await vi.advanceTimersByTimeAsync(LIST_REFRESH_MS)
   expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось обновить список')
   expect(screen.getByText(onModeration.guest_name)).toBeInTheDocument()
+})
+
+test('the page says what to do here', async () => {
+  renderPage()
+  expect(
+    screen.getByText('Проверьте документы гостей и примите решение о заселении'),
+  ).toBeInTheDocument()
 })

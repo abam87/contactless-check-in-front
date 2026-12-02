@@ -158,3 +158,10 @@ test('the viewer of a decided check-in has no decision buttons', async () => {
   const viewer = await openDocument(user, 'passport-3.png')
   expect(viewer.queryByRole('button', { name: 'Принять' })).toBeNull()
 })
+
+test('the status stands next to the heading and the data block is titled', async () => {
+  renderCard(onModeration.booking_id)
+  const title = await heading(onModeration.guest_name)
+  expect(within(title.parentElement!).getByText('На проверке')).toBeInTheDocument()
+  expect(screen.getByText('Гость и бронь')).toBeInTheDocument()
+})

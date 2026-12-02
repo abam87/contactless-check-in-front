@@ -1,5 +1,7 @@
 import { useHotelName } from '@/api/queries'
 import type { CheckinOut } from '@/api/types'
+import { Link as RouterLink } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
 import { Link } from '@/components/ui/link'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -27,7 +29,7 @@ export function CheckinsTable({ items, isStale = false }: CheckinsTableProps) {
   const hotelName = useHotelName()
 
   return (
-    <div className="rounded-lg border bg-card">
+    <div className="overflow-hidden rounded-xl border bg-card">
       {/* aria-busy: пока первой страницы нет, в таблице строки-заглушки. */}
       <Table aria-busy={!items} className={cn('transition-opacity', isStale && 'opacity-60')}>
         <TableHeader>
@@ -46,10 +48,7 @@ export function CheckinsTable({ items, isStale = false }: CheckinsTableProps) {
                 <TableRow key={checkin.booking_id}>
                   {/* Имя и отель переносятся по словам, чтобы на узком экране таблица не уезжала за край. */}
                   <TableCell className="whitespace-normal">
-                    <Link
-                      href={`/checkins/${checkin.booking_id}`}
-                      className="font-semibold text-foreground"
-                    >
+                    <Link href={`/checkins/${checkin.booking_id}`} className="font-semibold">
                       {checkin.guest_name}
                     </Link>
                     <span className="block text-sm whitespace-nowrap text-muted-foreground tabular-nums">
@@ -70,14 +69,8 @@ export function CheckinsTable({ items, isStale = false }: CheckinsTableProps) {
                   <TableCell>
                     <StatusBadge status={checkin.status} />
                   </TableCell>
-                  <TableCell>
-                    <Link
-                      href={`/checkins/${checkin.booking_id}`}
-                      aria-label={`Открыть: ${checkin.guest_name}`}
-                      className="font-semibold"
-                    >
-                      Открыть →
-                    </Link>
+                  <TableCell className="text-right">
+                    <OpenButton checkin={checkin} />
                   </TableCell>
                 </TableRow>
               ))
@@ -93,5 +86,26 @@ export function CheckinsTable({ items, isStale = false }: CheckinsTableProps) {
         </TableBody>
       </Table>
     </div>
+  )
+}
+
+/** Кнопка в конце строки: у заезда на проверке зовёт к делу, у остальных просто открывает карточку. */
+function OpenButton({ checkin }: { checkin: CheckinOut }) {
+  const onModeration = checkin.status === 'checkin_on_moderation'
+  const label = onModeration ? 'Проверить' : 'Открыть'
+  return (
+    <Button
+      asChild
+      size="sm"
+      variant={onModeration ? 'default' : 'outline-primary'}
+      className="w-28"
+    >
+      <RouterLink
+        to={`/checkins/${checkin.booking_id}`}
+        aria-label={`${label}: ${checkin.guest_name}`}
+      >
+        {label}
+      </RouterLink>
+    </Button>
   )
 }
