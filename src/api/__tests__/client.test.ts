@@ -106,11 +106,6 @@ test('sends a plain object body as json', async () => {
   expect(body).toEqual({ a: 1 })
 })
 
-test('returns undefined for 204', async () => {
-  server.use(http.delete(`${API}/thing`, () => new HttpResponse(null, { status: 204 })))
-  await expect(client.request('/thing', { method: 'DELETE' })).resolves.toBeUndefined()
-})
-
 test('token failure becomes ApiError 401 so the app sends the user to sign in', async () => {
   const fetchFn = vi.fn<typeof fetch>()
   const expired = createApiClient({

@@ -26,7 +26,7 @@ export type Query = Record<string, string | number | undefined>
 export type RequestOptions = Omit<RequestInit, 'body'> & {
   query?: Query
   /** Обычный объект уходит JSON, `FormData` как есть (multipart с boundary ставит сам fetch). */
-  body?: BodyInit | object | null
+  body?: FormData | object | null
 }
 
 export interface ApiClient {
@@ -37,16 +37,6 @@ export interface ApiClientOptions {
   baseUrl: string
   getToken: GetToken
   fetchFn?: typeof fetch
-}
-
-function isRawBody(body: unknown): body is BodyInit {
-  return (
-    typeof body === 'string' ||
-    body instanceof FormData ||
-    body instanceof Blob ||
-    body instanceof URLSearchParams ||
-    body instanceof ArrayBuffer
-  )
 }
 
 /** FastAPI отдаёт `detail` строкой для HTTPException и массивом для ошибок валидации (422). */
@@ -89,10 +79,10 @@ export function createApiClient({
       }
       if (token) headers.set('Authorization', `Bearer ${token}`)
 
-      let payload: BodyInit | null | undefined
-      if (body == null || isRawBody(body)) {
+      let payload: FormData | string | undefined
+      if (body instanceof FormData) {
         payload = body
-      } else {
+      } else if (body != null) {
         headers.set('Content-Type', 'application/json')
         payload = JSON.stringify(body)
       }
@@ -108,7 +98,6 @@ export function createApiClient({
       }
       if (response.status === 401) throw new ApiError(401, SESSION_EXPIRED)
       if (!response.ok) throw new ApiError(response.status, await readDetail(response))
-      if (response.status === 204) return undefined as T
       return (await response.json()) as T
     },
   }
