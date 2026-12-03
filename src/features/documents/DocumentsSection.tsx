@@ -1,12 +1,10 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useRefreshCheckins } from '@/api/queries'
 import type { CheckinWithDocuments } from '@/api/types'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DocumentsList } from './DocumentsList'
 import { DocumentViewer } from './DocumentViewer'
 import { UploadDocumentForm } from './UploadDocumentForm'
-
-const LINK_RETRY_PAUSE_MS = 60_000
 
 interface DocumentsSectionProps {
   checkin: CheckinWithDocuments
@@ -17,23 +15,10 @@ interface DocumentsSectionProps {
 
 export function DocumentsSection({ checkin, onAccept, onReject }: DocumentsSectionProps) {
   const [openIndex, setOpenIndex] = useState<number | null>(null)
-  // Часть файлов не загрузилась: форма остаётся с сообщением, чтобы их можно было отправить заново.
-  const [uploadUnfinished, setUploadUnfinished] = useState(false)
-  // Форма загрузки нужна, только пока у заезда нет ни одного документа.
-  const showUpload = checkin.documents.length === 0 || uploadUnfinished
+  // Форма загрузки нужна, только если у заезда нет документов. Решается один раз, при открытии карточки:
+  // пока паспортистка в ней, форма не исчезает — можно загрузить документы нескольких типов подряд.
+  const [showUpload] = useState(() => checkin.documents.length === 0)
   const refreshCheckins = useRefreshCheckins()
-  const lastRetryAt = useRef(0)
-
-  /**
-   * Ссылка на файл временная. Если файл не открылся, карточка перечитывается за свежей ссылкой, но не
-   * чаще раза в минуту: если не открылась и свежая, дело не в сроке, и опрашивать бэкенд по кругу незачем.
-   */
-  function onLinkFailed() {
-    if (Date.now() - lastRetryAt.current < LINK_RETRY_PAUSE_MS) return
-    lastRetryAt.current = Date.now()
-    void refreshCheckins()
-  }
-
   return (
     <Card role="region" aria-labelledby="documents-title">
       <CardHeader>
@@ -45,20 +30,16 @@ export function DocumentsSection({ checkin, onAccept, onReject }: DocumentsSecti
         </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
-        <DocumentsList
-          documents={checkin.documents}
-          onOpen={setOpenIndex}
-          onLinkFailed={onLinkFailed}
-        />
-        {showUpload && (
-          <UploadDocumentForm bookingId={checkin.booking_id} onUnfinished={setUploadUnfinished} />
-        )}
+        <DocumentsList documents={checkin.documents} onOpen={setOpenIndex} />
+        {showUpload && <UploadDocumentForm bookingId={checkin.booking_id} />}
       </CardContent>
       <DocumentViewer
         checkin={checkin}
         index={openIndex}
         onIndexChange={setOpenIndex}
-        onLinkFailed={onLinkFailed}
+        // Ссылки на файлы временные. Если документ не открылся, «Попробовать снова» перечитывает карточку
+        // за свежими; сам кабинет карточку ради ссылок не перезапрашивает.
+        onRetry={() => void refreshCheckins()}
         onAccept={onAccept}
         onReject={onReject}
       />

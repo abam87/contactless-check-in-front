@@ -20,12 +20,6 @@ test('redirects unauthenticated user to Logto sign in with /callback', async () 
   expect(screen.queryByText('secret')).not.toBeInTheDocument()
 })
 
-test('remembers the requested page to return to after sign in', async () => {
-  mockLogto({ isAuthenticated: false })
-  renderWithProviders(protectedRoutes, { route: '/checkins/42?tab=docs' })
-  await waitFor(() => expect(sessionStorage.getItem('auth:returnTo')).toBe('/checkins/42?tab=docs'))
-})
-
 test('renders outlet when authenticated', () => {
   mockLogto({ isAuthenticated: true })
   renderWithProviders(protectedRoutes, { route: '/checkins/42' })

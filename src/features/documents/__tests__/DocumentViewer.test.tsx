@@ -12,7 +12,7 @@ interface Options {
   checkin?: typeof onModeration
   onAccept?: () => void
   onReject?: () => void
-  onLinkFailed?: () => void
+  onRetry?: () => void
 }
 
 function Harness({ index: initial = 0, checkin = onModeration, ...rest }: Options) {
@@ -24,7 +24,7 @@ function Harness({ index: initial = 0, checkin = onModeration, ...rest }: Option
         checkin={checkin}
         index={index}
         onIndexChange={setIndex}
-        onLinkFailed={rest.onLinkFailed ?? (() => {})}
+        onRetry={rest.onRetry ?? (() => {})}
         onAccept={rest.onAccept}
         onReject={rest.onReject}
       />
@@ -109,18 +109,28 @@ test('a PDF opens in a frame without rotate and zoom', () => {
   expect(frame).toHaveAttribute('src', pdf.s3_link)
   expect(within(dialog()).queryByRole('button', { name: 'Повернуть вправо' })).toBeNull()
   expect(within(dialog()).queryByRole('button', { name: 'Увеличить' })).toBeNull()
+  expect(within(dialog()).queryByRole('link')).toBeNull()
 })
 
-test('an image that did not load is reported and can be opened in a new tab', () => {
-  const onLinkFailed = vi.fn()
-  renderViewer({ onLinkFailed })
+test('an image that did not load says so and offers to try again', async () => {
+  const onRetry = vi.fn()
+  const { user } = renderViewer({ onRetry })
   fireEvent.error(image())
   expect(within(dialog()).getByText('Просмотр недоступен')).toBeInTheDocument()
-  expect(within(dialog()).getByRole('link', { name: 'Открыть в новой вкладке' })).toHaveAttribute(
-    'href',
-    jpeg.s3_link,
-  )
-  expect(onLinkFailed).toHaveBeenCalledOnce()
+  expect(within(dialog()).queryByRole('link')).toBeNull()
+  expect(onRetry).not.toHaveBeenCalled()
+
+  await user.click(button('Попробовать снова'))
+  expect(onRetry).toHaveBeenCalledOnce()
+  // Картинка грузится заново, даже если ссылка осталась прежней.
+  expect(image()).toHaveAttribute('src', jpeg.s3_link)
+})
+
+test('a PDF has "try again" too, because the frame does not report a failure', async () => {
+  const onRetry = vi.fn()
+  const { user } = renderViewer({ index: 2, onRetry })
+  await user.click(button('Попробовать снова'))
+  expect(onRetry).toHaveBeenCalledOnce()
 })
 
 test('decision buttons close the viewer and hand the decision over', async () => {

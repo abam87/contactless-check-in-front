@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { CheckinDocument } from '@/api/types'
-import { Link } from '@/components/ui/link'
+import { Button } from '@/components/ui/button'
 
 /**
  * Картинка документа в просмотре, с поворотом и масштабом. Размеры считаются от области просмотра
@@ -10,12 +10,13 @@ export function DocumentImage({
   document,
   angle,
   zoom,
-  onLinkFailed,
+  onRetry,
 }: {
   document: CheckinDocument
   angle: number
   zoom: number
-  onLinkFailed: () => void
+  /** Взять свежую ссылку на файл: нынешняя могла устареть. */
+  onRetry: () => void
 }) {
   const [broken, setBroken] = useState(false)
   // Ширина к высоте самой картинки; настоящее значение известно после загрузки.
@@ -23,11 +24,18 @@ export function DocumentImage({
 
   if (broken) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
         <p className="text-muted-foreground">Просмотр недоступен</p>
-        <Link href={document.s3_link} target="_blank" rel="noreferrer">
-          Открыть в новой вкладке
-        </Link>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            setBroken(false) // картинка грузится заново, даже если ссылка осталась прежней
+            onRetry()
+          }}
+        >
+          Попробовать снова
+        </Button>
       </div>
     )
   }
@@ -56,10 +64,7 @@ export function DocumentImage({
             const { naturalWidth, naturalHeight } = event.currentTarget
             if (naturalWidth && naturalHeight) setAspect(naturalWidth / naturalHeight)
           }}
-          onError={() => {
-            setBroken(true)
-            onLinkFailed()
-          }}
+          onError={() => setBroken(true)}
         />
       </div>
     </div>

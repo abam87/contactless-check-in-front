@@ -3,12 +3,12 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ErrorMessage } from '@/components/common/ErrorMessage'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import { signInRedirectUri, takeReturnPath } from './session'
+import { signInRedirectUri } from './session'
 
 export function CallbackPage() {
   const navigate = useNavigate()
   const { signIn } = useLogto()
-  const { error } = useHandleSignInCallback(() => navigate(takeReturnPath(), { replace: true }))
+  const { error } = useHandleSignInCallback(() => navigate('/checkins', { replace: true }))
   // Logto кладёт причину отказа в адрес (`error`, `error_description`), а SDK отдаёт лишь общее
   // «Error found in the callback URI». Показываем настоящую причину, иначе ошибку настройки не найти.
   const [params] = useSearchParams()

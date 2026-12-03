@@ -23,28 +23,9 @@ function finishSignIn() {
   callback?.()
 }
 
-test('returns to the remembered page after sign in', async () => {
+test('after sign in goes to the check-in list', async () => {
   mockLogto()
   mockSignInCallback({ isLoading: true })
-  sessionStorage.setItem('auth:returnTo', '/checkins/42?tab=docs')
-  renderWithProviders(routes, { route: '/callback?code=abc' })
-  finishSignIn()
-  expect(await screen.findByText('at /checkins/42?tab=docs')).toBeInTheDocument()
-  expect(sessionStorage.getItem('auth:returnTo')).toBeNull()
-})
-
-test('goes to the check-in list when nothing was remembered', async () => {
-  mockLogto()
-  mockSignInCallback({ isLoading: true })
-  renderWithProviders(routes, { route: '/callback?code=abc' })
-  finishSignIn()
-  expect(await screen.findByText('at /checkins')).toBeInTheDocument()
-})
-
-test('ignores a remembered path that leads off the site', async () => {
-  mockLogto()
-  mockSignInCallback({ isLoading: true })
-  sessionStorage.setItem('auth:returnTo', '//evil.example/phish')
   renderWithProviders(routes, { route: '/callback?code=abc' })
   finishSignIn()
   expect(await screen.findByText('at /checkins')).toBeInTheDocument()

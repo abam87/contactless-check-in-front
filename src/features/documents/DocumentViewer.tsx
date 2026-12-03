@@ -22,8 +22,8 @@ interface DocumentViewerProps {
   /** Какой документ открыт; `null` — просмотр закрыт. */
   index: number | null
   onIndexChange: (index: number | null) => void
-  /** Файл по ссылке не открылся: ссылка могла устареть. */
-  onLinkFailed: () => void
+  /** Документ не открылся: взять свежие ссылки на файлы. */
+  onRetry: () => void
   /** Кнопки решения показываются, только если переданы оба обработчика. */
   onAccept?: () => void
   onReject?: () => void
@@ -34,7 +34,7 @@ export function DocumentViewer({
   checkin,
   index,
   onIndexChange,
-  onLinkFailed,
+  onRetry,
   onAccept,
   onReject,
 }: DocumentViewerProps) {
@@ -67,7 +67,7 @@ export function DocumentViewer({
         <DocumentArea
           key={index}
           document={document}
-          onLinkFailed={onLinkFailed}
+          onRetry={onRetry}
           navigation={
             <>
               <ToolButton
@@ -143,14 +143,15 @@ function ToolButton({
 function DocumentArea({
   document,
   navigation,
-  onLinkFailed,
+  onRetry,
 }: {
   document: CheckinDocument
   navigation: ReactNode
-  onLinkFailed: () => void
+  onRetry: () => void
 }) {
   const [angle, setAngle] = useState(0)
   const [zoomStep, setZoomStep] = useState(0)
+  const [frameKey, setFrameKey] = useState(0)
   const zoom = ZOOM_STEPS[zoomStep]
   const isImage = document.content_type.startsWith('image/')
 
@@ -158,6 +159,21 @@ function DocumentArea({
     <div className="flex min-h-0 min-w-0 flex-col">
       <div className="flex flex-wrap items-center gap-1 border-b px-3 py-2 pr-12 lg:pr-3">
         {navigation}
+        {!isImage && (
+          // Рамка не сообщает, открылся ли PDF, поэтому кнопка есть всегда.
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="ml-auto"
+            onClick={() => {
+              setFrameKey(frameKey + 1)
+              onRetry()
+            }}
+          >
+            Попробовать снова
+          </Button>
+        )}
         {isImage && (
           <div className="ml-auto flex items-center gap-1">
             <ToolButton
@@ -195,10 +211,16 @@ function DocumentArea({
             document={document}
             angle={angle}
             zoom={zoom}
-            onLinkFailed={onLinkFailed}
+            onRetry={onRetry}
           />
         ) : (
-          <iframe src={document.s3_link} title={document.filename} className="h-full w-full" />
+          <iframe
+            // key: «Попробовать снова» загружает рамку заново, даже если ссылка осталась прежней.
+            key={frameKey}
+            src={document.s3_link}
+            title={document.filename}
+            className="h-full w-full"
+          />
         )}
       </div>
     </div>

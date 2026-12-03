@@ -1,23 +1,21 @@
 import { useLogto } from '@logto/react'
 import { useEffect, useRef } from 'react'
-import { Outlet, useLocation } from 'react-router-dom'
+import { Outlet } from 'react-router-dom'
 import { ErrorMessage } from '@/components/common/ErrorMessage'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import { rememberReturnPath, signInRedirectUri } from './session'
+import { signInRedirectUri } from './session'
 
 export function RequireAuth() {
   const { isAuthenticated, isLoading, error, signIn } = useLogto()
-  const location = useLocation()
   // StrictMode вызывает эффекты дважды; второй signIn перезаписал бы PKCE-состояние первого.
   const redirecting = useRef(false)
 
   useEffect(() => {
     if (isLoading || isAuthenticated || error || redirecting.current) return
     redirecting.current = true
-    rememberReturnPath(location.pathname + location.search)
     void signIn(signInRedirectUri())
-  }, [isLoading, isAuthenticated, error, signIn, location])
+  }, [isLoading, isAuthenticated, error, signIn])
 
   // Если signIn упал (Logto недоступен, неверный VITE_LOGTO_ENDPOINT), SDK ставит error и оставляет
   // isLoading = true, то есть без этой ветки был бы вечный спиннер. После входа ошибки Logto

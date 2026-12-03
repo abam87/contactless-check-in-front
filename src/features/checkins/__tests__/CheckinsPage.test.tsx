@@ -400,3 +400,22 @@ test('the page says what to do here', async () => {
     screen.getByText('Проверьте документы гостей и примите решение о заселении'),
   ).toBeInTheDocument()
 })
+
+test('a phone typed before the hotels directory arrives is not wiped', async () => {
+  const user = userEvent.setup()
+  let release = () => {}
+  const hold = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  server.use(
+    http.get(`${API}/hotels`, async () => {
+      await hold
+      return HttpResponse.json([{ hotel_id: '1', name: 'Винтерфелл Арбат' }])
+    }),
+  )
+  renderPage()
+  await user.type(screen.getByLabelText('Телефон'), '+7999')
+  release()
+  expect(await screen.findByLabelText('Отель')).toBeInTheDocument()
+  expect(screen.getByLabelText('Телефон')).toHaveValue('+7999')
+})

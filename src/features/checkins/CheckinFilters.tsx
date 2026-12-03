@@ -36,17 +36,18 @@ export function CheckinFilters({ filters, onSearch }: CheckinFiltersProps) {
   }
 
   return (
-    // key: поля берут начальные значения из адреса; при «назад / вперёд» и когда догрузился справочник
-    // отелей, форма создаётся заново с актуальными.
+    // key: поля берут начальные значения из адреса; при «назад / вперёд» форма создаётся заново с актуальными.
     <form
-      key={`${phone}|${hotelId}|${hotels.length}`}
+      key={`${phone}|${hotelId}`}
       onSubmit={submitSearch}
       className="flex flex-wrap items-end gap-4 rounded-xl border bg-card px-5 py-4"
     >
       {showHotel && (
         <div className="grid gap-1.5">
           <Label htmlFor="filter-hotel">Отель</Label>
-          <NativeSelect id="filter-hotel" name="hotel" defaultValue={hotelId}>
+          {/* key: когда догрузился справочник, список создаётся заново и выбирает отель из адреса.
+              Форму при этом не трогаем: уже набранный телефон остаётся. */}
+          <NativeSelect key={hotels.length} id="filter-hotel" name="hotel" defaultValue={hotelId}>
             <NativeSelectOption value="">Все отели</NativeSelectOption>
             {hotels.map((hotel) => (
               <NativeSelectOption key={hotel.hotel_id} value={hotel.hotel_id}>

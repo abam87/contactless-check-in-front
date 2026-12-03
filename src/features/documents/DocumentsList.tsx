@@ -6,12 +6,10 @@ import { documentTypeLabel } from './documentTypes'
 interface DocumentsListProps {
   documents: CheckinDocument[]
   onOpen: (index: number) => void
-  /** Файл по ссылке не открылся: ссылка могла устареть. */
-  onLinkFailed: () => void
 }
 
 /** Плитки документов: миниатюра, тип и имя файла. Клик открывает документ в просмотре. */
-export function DocumentsList({ documents, onOpen, onLinkFailed }: DocumentsListProps) {
+export function DocumentsList({ documents, onOpen }: DocumentsListProps) {
   if (documents.length === 0) {
     return <p className="text-muted-foreground">Документов пока нет</p>
   }
@@ -28,7 +26,7 @@ export function DocumentsList({ documents, onOpen, onLinkFailed }: DocumentsList
               className="flex w-full min-w-0 cursor-pointer flex-col gap-2 rounded-lg border p-3 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
               {/* key: у новой ссылки (после перечитывания карточки) загрузка пробуется заново. */}
-              <Preview key={document.s3_link} document={document} onLinkFailed={onLinkFailed} />
+              <Preview key={document.s3_link} document={document} />
               {/* Подписи в одну строку с обрезкой: плитки одного размера, полный текст — в подсказке и в просмотре. */}
               <span className="w-full truncate font-medium" title={type}>
                 {type}
@@ -50,13 +48,7 @@ export function DocumentsList({ documents, onOpen, onLinkFailed }: DocumentsList
 const PREVIEW_BOX =
   'flex aspect-[4/3] w-full items-center justify-center rounded-md bg-muted text-sm text-muted-foreground'
 
-function Preview({
-  document,
-  onLinkFailed,
-}: {
-  document: CheckinDocument
-  onLinkFailed: () => void
-}) {
+function Preview({ document }: { document: CheckinDocument }) {
   const [broken, setBroken] = useState(false)
 
   if (!document.content_type.startsWith('image/')) {
@@ -73,10 +65,7 @@ function Preview({
       alt=""
       loading="lazy"
       className="aspect-[4/3] w-full rounded-md bg-muted object-cover"
-      onError={() => {
-        setBroken(true)
-        onLinkFailed()
-      }}
+      onError={() => setBroken(true)}
     />
   )
 }

@@ -35,9 +35,9 @@ function watchUploads() {
 async function renderSection(bookingId = docsWaiting.booking_id) {
   mockLogto()
   const uploads = watchUploads()
-  renderWithProviders(<Harness bookingId={bookingId} />)
+  const { queryClient } = renderWithProviders(<Harness bookingId={bookingId} />)
   await screen.findByRole('region', { name: /Документы/ })
-  return { user: userEvent.setup(), uploads }
+  return { user: userEvent.setup(), uploads, queryClient }
 }
 
 const jpg = (size = 4, name = 'passport.jpg') =>
@@ -64,7 +64,7 @@ test('lists documents with a readable type and the file name', async () => {
   ).toBeInTheDocument()
 })
 
-test('the upload form is shown only while the check-in has no documents', async () => {
+test('a card opened with documents has no upload form', async () => {
   await renderSection(onModeration.booking_id)
   expect(screen.queryByLabelText('Файлы')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Загрузить' })).not.toBeInTheDocument()
@@ -81,7 +81,7 @@ test('upload is not possible until a file is chosen', async () => {
   expect(uploadButton()).toBeDisabled()
 })
 
-test('uploads the file with the chosen type, then the card shows it and the form is empty', async () => {
+test('uploads the file with the chosen type; the form stays for more documents until the card is left', async () => {
   const { user, uploads } = await renderSection()
   expect(screen.getByText('Ждём документы')).toBeInTheDocument()
 
@@ -99,8 +99,17 @@ test('uploads the file with the chosen type, then the card shows it and the form
   expect(uploads).toHaveLength(1)
   // Загрузка переводит заезд из «Ждём документы» на проверку: карточка перечитана.
   expect(screen.getByText('На проверке')).toBeInTheDocument()
-  // Документы у заезда появились: форма загрузки больше не нужна.
-  expect(screen.queryByRole('button', { name: 'Загрузить' })).not.toBeInTheDocument()
+  // Форма остаётся до ухода из карточки и очищается: можно добавить документы другого типа.
+  await waitFor(() => expect(uploadButton()).toBeDisabled())
+  expect(fileInput().files).toHaveLength(0)
+
+  await user.selectOptions(screen.getByLabelText('Тип документа'), 'Миграционная карта')
+  await user.upload(fileInput(), jpg(4, 'card.jpg'))
+  await user.click(uploadButton())
+  await waitFor(() =>
+    expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(2),
+  )
+  expect(uploads).toHaveLength(2)
 })
 
 test('a file over 10 MB is refused before sending', async () => {
@@ -168,12 +177,12 @@ test('one bad file among several blocks sending and is named', async () => {
   expect(uploads).toHaveLength(0)
 })
 
-test('when the server refuses one of several files, the rest are uploaded and the refused one is named', async () => {
+test('sending stops at the first refused file, which is named', async () => {
   let call = 0
   server.use(
     http.post(`${API}/checkins/:bookingId/documents`, () => {
       call += 1
-      // Второй файл сервер не принимает; остальные уходят в обычный обработчик.
+      // Второй файл сервер не принимает; первый уходит в обычный обработчик.
       return call === 2
         ? HttpResponse.json({ detail: 'Unsupported file type' }, { status: 415 })
         : undefined
@@ -184,22 +193,12 @@ test('when the server refuses one of several files, the rest are uploaded and th
   await user.click(uploadButton())
 
   const alert = await screen.findByRole('alert')
-  expect(alert).toHaveTextContent('Загружено 2 из 3')
+  expect(alert).toHaveTextContent('Загружено 1 из 3')
   expect(alert).toHaveTextContent('broken.jpg: Поддерживаются PDF, JPG и PNG')
-  expect(uploads).toHaveLength(3)
-  // Первый список — плитки документов, второй — перечень незагруженных в сообщении.
-  expect(within(screen.getAllByRole('list')[0]).getAllByRole('listitem')).toHaveLength(2)
-  // Форма остаётся, хотя документы уже есть: иначе пропало бы сообщение и незагруженный файл некуда было бы
-  // отправить. Загруженные файлы из неё убраны: повторная отправка не создаст дубликаты.
+  expect(uploads).toHaveLength(2)
+  expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(1)
+  // Загруженный файл из формы убран: повторная отправка не создаст дубликат.
   expect(fileInput().files).toHaveLength(0)
-  expect(uploadButton()).toBeDisabled()
-
-  await user.upload(fileInput(), jpg(4, 'fixed.jpg'))
-  await user.click(uploadButton())
-  await waitFor(() =>
-    expect(screen.queryByRole('button', { name: 'Загрузить' })).not.toBeInTheDocument(),
-  )
-  expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(3)
 })
 
 test('the card is re-read once, after the last file: status and tiles change when all files are sent', async () => {
@@ -216,7 +215,7 @@ test('the card is re-read once, after the last file: status and tiles change whe
   expect(requests).toEqual(['GET', 'POST', 'POST', 'POST', 'GET'])
 })
 
-test('an expired session stops the batch: the remaining files are not sent', async () => {
+test('when the very first file fails nothing else is sent and the files stay chosen', async () => {
   failUploadWith(401, 'Unauthorized')
   const { user, uploads } = await renderSection()
   await user.upload(fileInput(), [jpg(4, 'page1.jpg'), jpg(4, 'page2.jpg'), jpg(4, 'page3.jpg')])
@@ -224,7 +223,7 @@ test('an expired session stops the batch: the remaining files are not sent', asy
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Сессия истекла, войдите снова')
   expect(uploads).toHaveLength(1)
-  // Ничего не загружено: файлы остаются выбранными, после входа можно отправить снова.
+  // Ничего не загружено: файлы остаются выбранными, можно отправить снова.
   expect(fileInput().files).toHaveLength(3)
 })
 
@@ -240,6 +239,15 @@ test('the button shows that a single file is being sent', async () => {
   expect(screen.getByRole('button', { name: 'Загружаю…' })).toBeDisabled()
   expect(await screen.findByRole('list')).toBeInTheDocument()
 })
+
+/** Адреса всех GET-запросов: первый — открытие карточки, остальные — её перечитывания. */
+function watchGets() {
+  const gets: string[] = []
+  server.events.on('request:start', ({ request }) => {
+    if (request.method === 'GET') gets.push(request.url)
+  })
+  return gets
+}
 
 const tile = (filename: string) => screen.getByRole('button', { name: `Открыть ${filename}` })
 /** Миниатюра декоративная (пустой alt): плитка уже названа именем файла. */
@@ -259,25 +267,27 @@ test('a tile opens its document in the viewer', async () => {
   expect(within(dialog).getByRole('img')).toHaveAttribute('src', 'https://files.test/visa.png')
 })
 
-test('a thumbnail that did not load re-reads the card once to get a fresh link', async () => {
-  const gets: string[] = []
-  server.events.on('request:start', ({ request }) => {
-    if (request.method === 'GET') gets.push(request.url)
-  })
+test('a thumbnail that did not load says so and sends no request', async () => {
+  const gets = watchGets()
   await renderSection(onModeration.booking_id)
-  expect(gets).toHaveLength(1)
-
   fireEvent.error(thumbnail('passport.jpg')!)
   expect(within(tile('passport.jpg')).getByText('Просмотр недоступен')).toBeInTheDocument()
-  await waitFor(() => expect(gets).toHaveLength(2))
-
-  // Ссылка после перечитывания та же и снова не открылась: второй раз карточку не дёргаем.
-  await waitFor(() => expect(thumbnail('passport.jpg')).toBeNull())
-  expect(gets).toHaveLength(2)
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(gets).toHaveLength(1)
 })
 
-test('a fresh link that fails too does not start a loop of re-reads', async () => {
-  // Бэкенд без кэша отдавал бы новую ссылку на каждый запрос; если файлы недоступны, это не повод опрашивать его без конца.
+test('opening documents sends no requests', async () => {
+  const gets = watchGets()
+  const { user } = await renderSection(onModeration.booking_id)
+  await user.click(tile('passport.jpg'))
+  await user.keyboard('{Escape}')
+  await user.click(tile('registration.pdf'))
+  expect(screen.getByRole('dialog')).toBeInTheDocument()
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(gets).toHaveLength(1)
+})
+
+test('"try again" on an image that did not load re-reads the card and shows the image by the fresh link', async () => {
   let calls = 0
   server.use(
     http.get(`${API}/checkins/:bookingId`, () => {
@@ -291,14 +301,26 @@ test('a fresh link that fails too does not start a loop of re-reads', async () =
       })
     }),
   )
-  await renderSection(onModeration.booking_id)
-  fireEvent.error(thumbnail('passport.jpg')!)
-  await waitFor(() =>
-    expect(thumbnail('passport.jpg')).toHaveAttribute('src', expect.stringContaining('attempt=2')),
-  )
+  const { user } = await renderSection(onModeration.booking_id)
+  await user.click(tile('passport.jpg'))
+  const dialog = within(screen.getByRole('dialog'))
+  fireEvent.error(dialog.getByRole('img'))
+  expect(dialog.getByText('Просмотр недоступен')).toBeInTheDocument()
+  expect(calls).toBe(1)
 
-  fireEvent.error(thumbnail('passport.jpg')!)
-  await new Promise((resolve) => setTimeout(resolve, 50))
+  await user.click(dialog.getByRole('button', { name: 'Попробовать снова' }))
+  await waitFor(() =>
+    expect(dialog.getByRole('img')).toHaveAttribute('src', expect.stringContaining('attempt=2')),
+  )
   expect(calls).toBe(2)
-  expect(within(tile('passport.jpg')).getByText('Просмотр недоступен')).toBeInTheDocument()
+})
+
+test('"try again" over a PDF re-reads the card: the frame cannot tell that the file did not open', async () => {
+  const gets = watchGets()
+  const { user } = await renderSection(onModeration.booking_id)
+  await user.click(tile('registration.pdf'))
+  await user.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Попробовать снова' }),
+  )
+  await waitFor(() => expect(gets).toHaveLength(2))
 })
