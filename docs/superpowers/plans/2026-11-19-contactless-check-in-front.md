@@ -832,7 +832,7 @@ docker run --rm contactless-check-in-front; echo "exit $?"
 
 Expected: сборка успешна; первый curl печатает `200` (fallback на `index.html`); `config.js` содержит переданные адреса стейджа; у страницы `Cache-Control: no-store`, CSP с адресами API, Logto и `https://files.example`, `nosniff`, `no-referrer`; у `config.js` `no-store`; запуск без переменных завершается с ненулевым кодом и именем недостающей переменной. Дополнительно открыть `http://localhost:8089` в браузере с настоящими значениями из `.env.local`: вход проходит, в консоли нет нарушений CSP (redirect на Logto — это навигация, `connect-src` должен пропускать запросы к `/oidc/token` и к API).
 
-- [ ] **Step 4: README**
+- [x] **Step 4: README**
 
 CI уже есть (Task 5.1). `README.md`: назначение, запуск (`cp .env.example .env.local`, `npm i`, `npm run dev`), команды, настройка Logto (создать SPA-приложение, redirect URI `http://localhost:3001/callback` и прод, post sign-out URI; API resource: индикатор — это имя ресурса, а не адрес запроса, он должен совпадать с Logto символ в символ, на стейдже `https://stg-contactless.wf-hotels.ru`, для прода ресурс нужно завести и тот же индикатор задать бэкенду в `LOGTO_API_RESOURCE`), запуск образа с переменными окружения (таблица из пяти переменных, один образ на стейдж и прод), раздел «Зависимости от бэкенда» со ссылками на спеку и `docs/backend-proposals.md`.
 
@@ -847,3 +847,7 @@ Expected: всё PASS.
 git add -A
 git commit -m "chore: docker image, nginx config and readme"
 ```
+
+**Уточнения по итогам реализации (2026-12-03):**
+- Сделан только README (шаг 4), по просьбе пользователя; Docker и настройки при старте контейнера (шаги 1–3) отложены её решением от 2026-12-02. Поэтому в README нет раздела про запуск образа и таблицы из пяти переменных с `FILES_ORIGIN`: описаны четыре переменные сборки, а про выкатку сказано, что она не описана.
+- Из шага 1 сделано одно: `.env.example` переведён на значения стейджа, `VITE_LOGTO_API_RESOURCE` без `/api`. Раньше в нём стояли адреса прода и ресурс с `/api`, с которым бэкенд отвечает 401.

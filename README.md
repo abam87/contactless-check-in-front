@@ -1,54 +1,129 @@
-# React + TypeScript + Vite
+# Кабинет паспортистки: бесконтактное заселение
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Веб-приложение для сотрудников отелей Winterfell. Паспортистка видит заезды, открывает документы гостя,
+сверяет их с бронью и принимает или отклоняет заселение.
 
-Currently, two official plugins are available:
+Это только фронтенд (SPA). Данные он берёт из сервиса
+[`contactless-check-in`](https://github.com/abam87/contactless-check-in), вход — через Logto.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Что умеет
 
-## Expanding the ESLint configuration
+- **Список заездов.** Вкладки по статусам со счётчиками, фильтры по отелю и телефону, страницы. Вкладка,
+  фильтры и страница хранятся в адресной строке. Список сам обновляется раз в минуту.
+- **Карточка заезда.** Данные гостя и брони, документы с миниатюрами, решение по заселению.
+- **Просмотр документа.** Картинку можно повернуть и увеличить, PDF показывает браузер. Рядом данные брони
+  для сверки и кнопки решения.
+- **Решение.** «Принять» или «Отклонить» с комментарием; при отклонении причина обязательна, есть типовые
+  причины. Решение необратимо, поэтому всегда идёт через подтверждение.
+- **Загрузка документов.** Форма появляется, если у заезда нет ни одного документа. PDF, JPG или PNG,
+  до 10 МБ.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Запуск
 
-```js
-export default tseslint.config({
-  extends: [
-    // Remove ...tseslint.configs.recommended and replace with this
-    ...tseslint.configs.recommendedTypeChecked,
-    // Alternatively, use this for stricter rules
-    ...tseslint.configs.strictTypeChecked,
-    // Optionally, add this for stylistic rules
-    ...tseslint.configs.stylisticTypeChecked,
-  ],
-  languageOptions: {
-    // other options...
-    parserOptions: {
-      project: ['./tsconfig.node.json', './tsconfig.app.json'],
-      tsconfigRootDir: import.meta.dirname,
-    },
-  },
-})
+Нужен Node 22 (версия закреплена в `.nvmrc`).
+
+```bash
+nvm use
+npm install
+cp .env.example .env.local   # впишите VITE_LOGTO_APP_ID
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Приложение откроется на <http://localhost:3001>. Порт менять нельзя: он записан в настройках Logto и в CORS
+бэкенда.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Переменные окружения
 
-export default tseslint.config({
-  plugins: {
-    // Add the react-x and react-dom plugins
-    'react-x': reactX,
-    'react-dom': reactDom,
-  },
-  rules: {
-    // other rules...
-    // Enable its recommended typescript rules
-    ...reactX.configs['recommended-typescript'].rules,
-    ...reactDom.configs.recommended.rules,
-  },
-})
+Задаются в `.env.local`. Приложение проверяет их при старте и не запускается, если чего-то не хватает.
+
+| Переменная                | Что это                                               | Значение для стейджа                   |
+| ------------------------- | ----------------------------------------------------- | -------------------------------------- |
+| `VITE_API_BASE_URL`       | Адрес API, без префикса `/api/v1/contactless_checkin` | `https://stg-contactless.wf-hotels.ru` |
+| `VITE_LOGTO_ENDPOINT`     | Адрес сервера Logto, без `/oidc`                      | `https://oauth.wf-hotels.ru`           |
+| `VITE_LOGTO_APP_ID`       | App ID приложения кабинета в Logto                    | взять в консоли Logto                  |
+| `VITE_LOGTO_API_RESOURCE` | Индикатор API resource в Logto                        | `https://stg-contactless.wf-hotels.ru` |
+
+`VITE_LOGTO_API_RESOURCE` — это имя ресурса, а не адрес запроса. Оно должно совпадать с записью в Logto и
+с переменной `LOGTO_API_RESOURCE` бэкенда символ в символ: без `/api` и без слэша на конце. Если оно не
+совпадает, бэкенд отвечает 401 на каждый запрос.
+
+Значения переменных вшиваются в сборку. Секретов среди них нет: ключи сервиса во фронте не хранятся,
+к API браузер ходит только с токеном вошедшего пользователя.
+
+## Настройка Logto
+
+В консоли Logto (`https://oauth.wf-hotels.ru`) для кабинета заведено приложение типа Single Page App.
+У него должны быть указаны:
+
+- **Redirect URI:** `http://localhost:3001/callback` для разработки и `<адрес стенда>/callback` для стендов.
+- **Post sign-out redirect URI:** адрес приложения без пути, например `http://localhost:3001`.
+- **API resource:** ресурс с индикатором из `VITE_LOGTO_API_RESOURCE`. Для стейджа он заведён; для прода его
+  нужно завести и передать то же значение бэкенду.
+
+После входа пользователь всегда попадает на список заездов.
+
+## Команды
+
+| Команда                | Что делает                                   |
+| ---------------------- | -------------------------------------------- |
+| `npm run dev`          | Запуск для разработки на порту 3001          |
+| `npm test`             | Тесты, один прогон                           |
+| `npm run test:watch`   | Тесты с перезапуском при изменениях          |
+| `npm run typecheck`    | Проверка типов                               |
+| `npm run lint`         | ESLint                                       |
+| `npm run format`       | Форматирование Prettier                      |
+| `npm run format:check` | Проверка форматирования без правок           |
+| `npm run build`        | Проверка типов и сборка в `dist/`            |
+| `npm run preview`      | Локальный просмотр собранного приложения     |
+| `npm run api:types`    | Перегенерировать типы API из OpenAPI стейджа |
+
+На каждый пуш и пул-реквест GitHub Actions запускает `format:check`, `lint`, `typecheck`, `test` и `build`
+(`.github/workflows/ci.yml`).
+
+## Типы API
+
+Типы запросов и ответов лежат в `src/api/schema.d.ts`. Файл генерируется из OpenAPI стейджа командой
+`npm run api:types` и коммитится; руками его не правят. После изменения контракта на бэкенде команду нужно
+запустить заново и поправить код там, где проверка типов найдёт расхождения.
+
+## Устройство
+
 ```
+src/
+  api/         запросы к бэкенду: клиент, функции запросов, хуки TanStack Query, типы
+  app/         маршруты и провайдеры (Logto, TanStack Query)
+  auth/        вход: защита страниц, возврат с Logto
+  components/  общие компоненты; ui/ — набор shadcn/ui
+  config/      переменные окружения и настройки Logto
+  features/
+    checkins/  список заездов
+    checkin/   карточка заезда и решение
+    documents/ документы: плитки, просмотр, загрузка
+  lib/         форматирование дат и мелкие утилиты
+  styles/      тема (цвета, радиусы)
+  test/        тестовые данные и подмены API (MSW)
+```
+
+Стек: Vite 7, React 19, TypeScript, React Router 7, TanStack Query 5, `@logto/react`, Tailwind 4, shadcn/ui.
+Тесты: Vitest, Testing Library, MSW.
+
+Тесты лежат в подпапках `__tests__/` рядом с кодом, который проверяют.
+
+## Документация
+
+- [`docs/superpowers/specs/2026-11-19-contactless-check-in-front-design.md`](docs/superpowers/specs/2026-11-19-contactless-check-in-front-design.md) —
+  спека: что делает кабинет, как выглядит и чего ждёт от бэкенда.
+- [`docs/superpowers/plans/2026-11-19-contactless-check-in-front.md`](docs/superpowers/plans/2026-11-19-contactless-check-in-front.md) —
+  план разработки по задачам с отметками, что сделано и чем отличается от плана.
+- [`docs/backend-proposals.md`](docs/backend-proposals.md) — что запрошено у бэкенда и в каком это состоянии.
+- [`docs/task-log.md`](docs/task-log.md) — журнал задач: коммит, что сделано, что проверено, известные проблемы.
+
+## Ограничения
+
+- **Отклонённый заезд — тупик.** Бэкенд меняет статус только из «На проверке», вернуть отклонённый заезд
+  на проверку нельзя.
+- **Документ нельзя удалить.** В API нет удаления, загрузка необратима.
+- **Ссылка на файл документа временная.** Если документ не открылся, в просмотре есть «Попробовать снова».
+- **Нет номера брони.** Бэкенд его не отдаёт, поэтому искать можно только по телефону.
+- **Выкатка не описана.** Сборка даёт статические файлы в `dist/`; образа и конфигурации сервера в
+  репозитории пока нет.
