@@ -153,3 +153,9 @@ test('closing the dialog reports it', async () => {
   expect(screen.getByText('закрыт')).toBeInTheDocument()
   expect(screen.queryByRole('dialog')).toBeNull()
 })
+
+test('the close button is named in Russian and closes the viewer', async () => {
+  const { user } = renderViewer()
+  await user.click(button('Закрыть'))
+  expect(screen.getByText('закрыт')).toBeInTheDocument()
+})
