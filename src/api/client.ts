@@ -16,6 +16,11 @@ export class ApiError extends Error {
   }
 }
 
+/** Текст ошибки для пользователя: ответ API как есть, для всего остального — `fallback`. */
+export function errorText(error: unknown, fallback: string): string {
+  return error instanceof ApiError ? error.detail : fallback
+}
+
 /** Текст для любого 401: бэкенд отвечает по-английски, а причина для пользователя одна. */
 export const SESSION_EXPIRED = 'Сессия истекла, войдите снова'
 

@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { pageItems } from './pageItems'
@@ -23,18 +23,12 @@ export function Pagination({ total, page, pageSize, onChange }: PaginationProps)
       </p>
       {pageCount > 1 && (
         <ul className="flex flex-wrap items-center gap-1">
-          <li>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="text-muted-foreground"
-              aria-label="Предыдущая страница"
-              disabled={page <= 1}
-              onClick={() => onChange(page - 1)}
-            >
-              <ChevronLeft aria-hidden="true" />
-            </Button>
-          </li>
+          <ArrowButton
+            label="Предыдущая страница"
+            icon={ChevronLeft}
+            disabled={page <= 1}
+            onClick={() => onChange(page - 1)}
+          />
           {pageItems(page, pageCount).map((item, index) =>
             item === 'gap' ? (
               <li key={`gap-${index}`} className="px-1 text-muted-foreground">
@@ -59,20 +53,38 @@ export function Pagination({ total, page, pageSize, onChange }: PaginationProps)
               </li>
             ),
           )}
-          <li>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="text-muted-foreground"
-              aria-label="Следующая страница"
-              disabled={page >= pageCount}
-              onClick={() => onChange(page + 1)}
-            >
-              <ChevronRight aria-hidden="true" />
-            </Button>
-          </li>
+          <ArrowButton
+            label="Следующая страница"
+            icon={ChevronRight}
+            disabled={page >= pageCount}
+            onClick={() => onChange(page + 1)}
+          />
         </ul>
       )}
     </nav>
+  )
+}
+
+interface ArrowButtonProps {
+  label: string
+  icon: LucideIcon
+  disabled: boolean
+  onClick: () => void
+}
+
+function ArrowButton({ label, icon: Icon, disabled, onClick }: ArrowButtonProps) {
+  return (
+    <li>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="text-muted-foreground"
+        aria-label={label}
+        disabled={disabled}
+        onClick={onClick}
+      >
+        <Icon aria-hidden="true" />
+      </Button>
+    </li>
   )
 }

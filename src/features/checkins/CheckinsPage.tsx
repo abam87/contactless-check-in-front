@@ -1,5 +1,5 @@
 import { PAGE_SIZE } from '@/api/checkins'
-import { ApiError } from '@/api/client'
+import { errorText } from '@/api/client'
 import { useCheckinsQuery } from '@/api/queries'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorMessage } from '@/components/common/ErrorMessage'
@@ -10,13 +10,10 @@ import { StatusTabs } from './StatusTabs'
 import { useCheckinsFilters } from './useCheckinsFilters'
 import { useStatusCounts } from './useStatusCounts'
 
-function errorText(error: unknown) {
-  return error instanceof ApiError ? error.detail : 'Не удалось загрузить заезды'
-}
-
 export function CheckinsPage() {
   const { filters, tab, page, setTab, setSearch, setPage } = useCheckinsFilters()
   const { data, error, isPlaceholderData } = useCheckinsQuery(filters)
+  const loadError = errorText(error, 'Не удалось загрузить заезды')
   const counts = useStatusCounts(filters, tab, isPlaceholderData ? undefined : data?.total)
   // Список не загрузился ни разу: показать нечего, кроме ошибки.
   const failed = Boolean(error) && !data
@@ -34,10 +31,10 @@ export function CheckinsPage() {
       <StatusTabs value={tab} counts={counts} onChange={setTab} />
       <CheckinFilters filters={filters} onSearch={setSearch} />
 
-      {failed && <ErrorMessage>{errorText(error)}</ErrorMessage>}
+      {failed && <ErrorMessage>{loadError}</ErrorMessage>}
       {refreshFailed && (
         <ErrorMessage>
-          Не удалось обновить список: {errorText(error)}. Показаны прежние данные.
+          Не удалось обновить список: {loadError}. Показаны прежние данные.
         </ErrorMessage>
       )}
 

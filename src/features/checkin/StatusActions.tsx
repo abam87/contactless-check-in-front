@@ -1,12 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useImperativeHandle, useRef, useState, type Ref } from 'react'
-import { ApiError } from '@/api/client'
+import { ApiError, errorText } from '@/api/client'
 import { checkinsKeys, useUpdateStatusMutation } from '@/api/queries'
 import type { CheckinOut } from '@/api/types'
 import { ErrorMessage } from '@/components/common/ErrorMessage'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
+import { DecisionButtons } from './DecisionButtons'
 import { ConfirmDecisionDialog, type Decision } from './ConfirmDecisionDialog'
 import { appendReason, REJECT_REASONS } from './rejectReasons'
 
@@ -72,7 +73,7 @@ export function StatusActions({ checkin, ref }: StatusActionsProps) {
               queryKey: checkinsKeys.detail(checkin.booking_id),
             })
           } else {
-            setError(failure instanceof ApiError ? failure.detail : 'Не удалось сохранить решение')
+            setError(errorText(failure, 'Не удалось сохранить решение'))
           }
         },
       },
@@ -129,14 +130,7 @@ export function StatusActions({ checkin, ref }: StatusActionsProps) {
 
         {error && <ErrorMessage>{error}</ErrorMessage>}
 
-        <div className="grid grid-cols-2 gap-3">
-          <Button type="button" variant="reject" disabled={mutation.isPending} onClick={reject}>
-            Отклонить
-          </Button>
-          <Button type="button" disabled={mutation.isPending} onClick={accept}>
-            Принять
-          </Button>
-        </div>
+        <DecisionButtons disabled={mutation.isPending} onAccept={accept} onReject={reject} />
       </CardContent>
 
       {decision && (

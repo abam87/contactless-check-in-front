@@ -21,6 +21,10 @@ export function documentTypeLabel(value: string): string {
   return DOCUMENT_TYPES.find((type) => type.value === value)?.label ?? value
 }
 
+/** Картинку показываем сами (миниатюра, поворот, масштаб); всё остальное — PDF, его открывает браузер. */
+export const isImage = (document: { content_type: string }) =>
+  document.content_type.startsWith('image/')
+
 // Ограничения те же, что на бэкенде: проверяем до отправки, чтобы не ждать отказа сервера.
 // У формы гостя на сайте они другие (JPEG и PNG до 30 МБ) — см. `docs/backend-proposals.md`, пункт 3.12.
 export const ACCEPTED_MIME = ['application/pdf', 'image/jpeg', 'image/png']

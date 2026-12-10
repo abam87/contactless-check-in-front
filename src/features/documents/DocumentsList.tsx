@@ -1,7 +1,7 @@
 import { FileText } from 'lucide-react'
 import { useState } from 'react'
 import type { CheckinDocument } from '@/api/types'
-import { documentTypeLabel } from './documentTypes'
+import { documentTypeLabel, isImage } from './documentTypes'
 
 interface DocumentsListProps {
   documents: CheckinDocument[]
@@ -23,7 +23,7 @@ export function DocumentsList({ documents, onOpen }: DocumentsListProps) {
               type="button"
               aria-label={`Открыть ${document.filename}`}
               onClick={() => onOpen(index)}
-              className="flex w-full min-w-0 cursor-pointer flex-col gap-2 rounded-lg border p-3 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="flex w-full min-w-0 cursor-pointer flex-col gap-2 rounded-lg border p-3 text-left outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
               {/* key: у новой ссылки (после перечитывания карточки) загрузка пробуется заново. */}
               <Preview key={document.s3_link} document={document} />
@@ -51,7 +51,7 @@ const PREVIEW_BOX =
 function Preview({ document }: { document: CheckinDocument }) {
   const [broken, setBroken] = useState(false)
 
-  if (!document.content_type.startsWith('image/')) {
+  if (!isImage(document)) {
     return (
       <span className={PREVIEW_BOX}>
         <FileText aria-hidden="true" className="size-10" />

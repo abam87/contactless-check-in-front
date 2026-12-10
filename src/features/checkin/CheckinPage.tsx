@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { useParams } from 'react-router-dom'
-import { ApiError } from '@/api/client'
+import { ApiError, errorText } from '@/api/client'
 import { useCheckinQuery } from '@/api/queries'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorMessage } from '@/components/common/ErrorMessage'
@@ -38,7 +38,7 @@ function CheckinCard({ bookingId }: { bookingId: string }) {
     if (error) {
       return (
         <ErrorMessage action={<Link href="/checkins">К списку</Link>}>
-          {error instanceof ApiError ? error.detail : 'Не удалось загрузить заезд'}
+          {errorText(error, 'Не удалось загрузить заезд')}
         </ErrorMessage>
       )
     }

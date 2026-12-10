@@ -11,9 +11,10 @@ import { useRef, useState, type ReactNode } from 'react'
 import type { CheckinDocument, CheckinWithDocuments } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { DecisionButtons } from '@/features/checkin/DecisionButtons'
 import { formatDateTime } from '@/lib/format'
 import { DocumentImage } from './DocumentImage'
-import { documentTypeLabel } from './documentTypes'
+import { documentTypeLabel, isImage } from './documentTypes'
 
 const ZOOM_STEPS = [1, 1.5, 2, 3]
 
@@ -103,14 +104,11 @@ export function DocumentViewer({
             <Field label="Файл">{document.filename}</Field>
           </dl>
           {onAccept && onReject && (
-            <div className="mt-auto grid grid-cols-2 gap-3">
-              <Button type="button" variant="reject" onClick={() => decide(onReject)}>
-                Отклонить
-              </Button>
-              <Button type="button" onClick={() => decide(onAccept)}>
-                Принять
-              </Button>
-            </div>
+            <DecisionButtons
+              className="mt-auto"
+              onAccept={() => decide(onAccept)}
+              onReject={() => decide(onReject)}
+            />
           )}
         </aside>
       </DialogContent>
@@ -153,13 +151,13 @@ function DocumentArea({
   const [zoomStep, setZoomStep] = useState(0)
   const [frameKey, setFrameKey] = useState(0)
   const zoom = ZOOM_STEPS[zoomStep]
-  const isImage = document.content_type.startsWith('image/')
+  const image = isImage(document)
 
   return (
     <div className="flex min-h-0 min-w-0 flex-col">
       <div className="flex flex-wrap items-center gap-1 border-b px-3 py-2 pr-12 lg:pr-3">
         {navigation}
-        {!isImage && (
+        {!image && (
           // Рамка не сообщает, открылся ли PDF, поэтому кнопка есть всегда.
           <Button
             type="button"
@@ -174,7 +172,7 @@ function DocumentArea({
             Попробовать снова
           </Button>
         )}
-        {isImage && (
+        {image && (
           <div className="ml-auto flex items-center gap-1">
             <ToolButton
               label="Повернуть влево"
@@ -204,7 +202,7 @@ function DocumentArea({
       </div>
 
       <div className="@container-[size] min-h-0 flex-1 overflow-auto bg-muted">
-        {isImage ? (
+        {image ? (
           // key: у новой ссылки (после перечитывания карточки) загрузка пробуется заново.
           <DocumentImage
             key={document.s3_link}
