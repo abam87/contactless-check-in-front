@@ -22,6 +22,8 @@ export function CheckinInfo({ checkin }: { checkin: CheckinWithDocuments }) {
       <Row label="Почта">{checkin.guest_mail}</Row>
       <Row label="Отель">{hotelName(checkin.hotel_id)}</Row>
       <Row label="Номер">{checkin.room_id ?? 'Не назначен'}</Row>
+      <Row label="Гости">{checkin.guests_number}</Row>
+      <Row label="Дети">{checkin.children}</Row>
       <Row label="Заезд">
         <span className="tabular-nums">{formatDateTime(checkin.check_in)}</span>
       </Row>

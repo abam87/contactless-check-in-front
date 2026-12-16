@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/table'
 import { formatDate, formatTime, relativeDay } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { StatusBadge } from './StatusBadge'
+import { CanceledBadge, StatusBadge } from './StatusBadge'
 
 const COLUMNS = ['Гость', 'Отель', 'Заезд', 'Выезд', 'Статус']
 const SKELETON_ROWS = 5
@@ -67,7 +67,10 @@ export function CheckinsTable({ items, isStale = false }: CheckinsTableProps) {
                     {formatDate(checkin.check_out)} {formatTime(checkin.check_out)}
                   </TableCell>
                   <TableCell>
-                    <StatusBadge status={checkin.status} />
+                    <div className="flex flex-col items-start gap-1">
+                      <StatusBadge status={checkin.status} />
+                      <CanceledBadge checkin={checkin} />
+                    </div>
                   </TableCell>
                   <TableCell className="text-right">
                     <OpenButton checkin={checkin} />

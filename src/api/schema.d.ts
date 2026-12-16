@@ -169,6 +169,12 @@ export interface components {
             guest_phone: string;
             /** Guest Mail */
             guest_mail: string;
+            /** Guests Number */
+            guests_number: number;
+            /** Children */
+            children: number;
+            /** Is Canceled */
+            is_canceled: boolean;
             /**
              * Check In
              * Format: date-time
@@ -226,6 +232,12 @@ export interface components {
             guest_phone: string;
             /** Guest Mail */
             guest_mail: string;
+            /** Guests Number */
+            guests_number: number;
+            /** Children */
+            children: number;
+            /** Is Canceled */
+            is_canceled: boolean;
             /**
              * Check In
              * Format: date-time
