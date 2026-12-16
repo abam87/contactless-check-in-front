@@ -8,6 +8,9 @@ const base = {
   hotel_id: '1',
   room_id: '101',
   status_comment: null,
+  guests_number: 2,
+  children: 0,
+  is_canceled: false,
 } satisfies Partial<CheckinOut>
 
 export const docsWaiting: CheckinWithDocuments = {
@@ -16,6 +19,7 @@ export const docsWaiting: CheckinWithDocuments = {
   guest_name: 'Анна Ждёт',
   status: 'docs_waiting',
   room_id: null,
+  is_canceled: true,
   documents: [],
 }
 
@@ -25,6 +29,8 @@ export const onModeration: CheckinWithDocuments = {
   guest_name: 'Борис Проверка',
   status: 'checkin_on_moderation',
   check_in: '2026-11-21T14:00:00Z',
+  guests_number: 3,
+  children: 1,
   documents: [
     {
       booking_id: '22222222-2222-4222-8222-222222222222',

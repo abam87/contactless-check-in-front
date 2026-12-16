@@ -32,6 +32,8 @@ test('shows guest info with hotel name and dates', async () => {
   expect(field('Почта')).toHaveTextContent('guest@example.com')
   expect(await screen.findByText('Винтерфелл Арбат')).toBeInTheDocument()
   expect(field('Номер')).toHaveTextContent('101')
+  expect(field('Гости')).toHaveTextContent(/^3$/)
+  expect(field('Дети')).toHaveTextContent(/^1$/)
   expect(field('Заезд')).toHaveTextContent(/^21\.11\.2026 \d\d:00$/)
   expect(field('Выезд')).toHaveTextContent(/^23\.11\.2026 \d\d:00$/)
   expect(screen.queryByText('Комментарий к статусу')).not.toBeInTheDocument()
@@ -164,4 +166,16 @@ test('the status stands next to the heading and the data block is titled', async
   const title = await heading(onModeration.guest_name)
   expect(within(title.parentElement!).getByText('На проверке')).toBeInTheDocument()
   expect(screen.getByText('Гость и бронь')).toBeInTheDocument()
+})
+
+test('a cancelled booking has a banner above the card', async () => {
+  renderCard(docsWaiting.booking_id)
+  await heading(docsWaiting.guest_name)
+  expect(screen.getByRole('status')).toHaveTextContent('Бронь отменена')
+})
+
+test('a booking that is not cancelled has no such mark', async () => {
+  renderCard(onModeration.booking_id)
+  await heading(onModeration.guest_name)
+  expect(screen.queryByText('Бронь отменена')).toBeNull()
 })

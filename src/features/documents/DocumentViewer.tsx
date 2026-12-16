@@ -100,6 +100,8 @@ export function DocumentViewer({
             <Field label="Телефон">{checkin.guest_phone}</Field>
             <Field label="Заезд">{formatDateTime(checkin.check_in)}</Field>
             <Field label="Выезд">{formatDateTime(checkin.check_out)}</Field>
+            <Field label="Гости">{checkin.guests_number}</Field>
+            <Field label="Дети">{checkin.children}</Field>
             <Field label="Тип документа">{documentTypeLabel(document.document_type)}</Field>
             <Field label="Файл">{document.filename}</Field>
           </dl>

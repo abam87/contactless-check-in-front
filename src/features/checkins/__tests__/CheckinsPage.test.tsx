@@ -419,3 +419,14 @@ test('a phone typed before the hotels directory arrives is not wiped', async () 
   expect(await screen.findByLabelText('Отель')).toBeInTheDocument()
   expect(screen.getByLabelText('Телефон')).toHaveValue('+7999')
 })
+
+test('a cancelled booking is marked in its row, others are not', async () => {
+  const user = userEvent.setup()
+  renderPage()
+  await rowOf(onModeration.guest_name)
+  await user.click(tab('Все'))
+  expect(
+    within(await rowOf(docsWaiting.guest_name)).getByText('Бронь отменена'),
+  ).toBeInTheDocument()
+  expect(within(await rowOf(onModeration.guest_name)).queryByText('Бронь отменена')).toBeNull()
+})

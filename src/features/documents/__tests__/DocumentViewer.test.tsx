@@ -49,6 +49,8 @@ test('shows the image by its link next to the booking data', () => {
   expect(data.getByText('Борис Проверка')).toBeInTheDocument()
   expect(data.getByText('+79991234567')).toBeInTheDocument()
   expect(data.getByText('21.11.2026 14:00')).toBeInTheDocument()
+  expect(data.getByText('Гости').nextElementSibling).toHaveTextContent(/^3$/)
+  expect(data.getByText('Дети').nextElementSibling).toHaveTextContent(/^1$/)
   expect(data.getByText('Паспорт')).toBeInTheDocument()
   expect(data.getByText('passport.jpg')).toBeInTheDocument()
   expect(data.getByText('1 из 3')).toBeInTheDocument()

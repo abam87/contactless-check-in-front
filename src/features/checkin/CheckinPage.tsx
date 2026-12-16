@@ -1,3 +1,4 @@
+import { Ban } from 'lucide-react'
 import { useRef } from 'react'
 import { useParams } from 'react-router-dom'
 import { ApiError, errorText } from '@/api/client'
@@ -63,6 +64,17 @@ function CheckinCard({ bookingId }: { bookingId: string }) {
           <StatusBadge status={checkin.status} />
         </div>
       </div>
+
+      {/* Бэкенд отмену только хранит: заезд остаётся в очереди, решение принять можно. Плашка предупреждает. */}
+      {checkin.is_canceled && (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-danger-soft px-4 py-3 font-semibold text-danger-foreground"
+        >
+          <Ban aria-hidden="true" className="size-5" />
+          Бронь отменена
+        </div>
+      )}
 
       {/*
         Слева то, с чем работают: документы и решение. Справа данные брони — на широком экране блок
